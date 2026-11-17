@@ -1,70 +1,42 @@
-import { Tabs } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { useEffect } from "react";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { initDatabase } from "@/db";
 
 export default function RootLayout() {
+  useEffect(() => {
+    initDatabase().catch((err) => {
+      console.error("Failed to initialize database:", err);
+    });
+  }, []);
+
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: "#006194",
-        tabBarInactiveTintColor: "#707881",
-        tabBarStyle: {
-          backgroundColor: "#ffffff",
-          borderTopColor: "#e5eeff",
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
+    <>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="customer/new"
         options={{
-          title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView
-              name={{
-                ios: "house.fill",
-                android: "home",
-                web: "home",
-              }}
-              size={size ?? 24}
-              tintColor={color}
-            />
-          ),
+          headerShown: false,
+          presentation: "card",
         }}
       />
-      <Tabs.Screen
-        name="customers"
+      <Stack.Screen
+        name="customer/[id]"
         options={{
-          title: "Customers",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView
-              name={{
-                ios: "person.2.fill",
-                android: "group",
-                web: "group",
-              }}
-              size={size ?? 24}
-              tintColor={color}
-            />
-          ),
+          headerShown: false,
+          presentation: "card",
         }}
       />
-      <Tabs.Screen
-        name="history"
+      <Stack.Screen
+        name="customer/edit/[id]"
         options={{
-          title: "History",
-          tabBarIcon: ({ color, size }) => (
-            <SymbolView
-              name={{
-                ios: "clock.arrow.circlepath",
-                android: "history",
-                web: "history",
-              }}
-              size={size ?? 24}
-              tintColor={color}
-            />
-          ),
+          headerShown: false,
+          presentation: "card",
         }}
       />
-    </Tabs>
+    </Stack>
+    </>
   );
 }
