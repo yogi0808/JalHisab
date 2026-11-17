@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import {
   CREATE_CUSTOMERS_TABLE_SQL,
   CREATE_DELIVERIES_TABLE_SQL,
+  CREATE_DAILY_STOCKS_TABLE_SQL,
   CREATE_INDEXES_SQL,
 } from './schema';
 
@@ -22,6 +23,7 @@ export async function flushDatabase(db?: SQLite.SQLiteDatabase): Promise<void> {
   `);
   await targetDb.execAsync(CREATE_CUSTOMERS_TABLE_SQL);
   await targetDb.execAsync(CREATE_DELIVERIES_TABLE_SQL);
+  await targetDb.execAsync(CREATE_DAILY_STOCKS_TABLE_SQL);
   await targetDb.execAsync(CREATE_INDEXES_SQL);
   console.log('Database flushed and recreated with empty pristine tables.');
 }
@@ -56,6 +58,7 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
         // Ensure tables and indexes exist
         await db.execAsync(CREATE_CUSTOMERS_TABLE_SQL);
         await db.execAsync(CREATE_DELIVERIES_TABLE_SQL);
+        await db.execAsync(CREATE_DAILY_STOCKS_TABLE_SQL);
         await db.execAsync(CREATE_INDEXES_SQL);
       }
 

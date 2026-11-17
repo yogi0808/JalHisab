@@ -59,12 +59,21 @@ export type CreateDeliveryInput = {
 
 export type UpdateDeliveryInput = Partial<CreateDeliveryInput>;
 
+export interface DailyStock {
+  date: string;
+  opening_stock: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface DashboardStats {
   totalCustomers: number;
   deliveredJarsToday: number;
   returnedJarsToday: number;
   totalBottleBalance: number;
   collectedRevenueToday: number;
+  openingStockToday: number | null;
+  remainingStockToday: number | null;
 }
 
 export const CREATE_CUSTOMERS_TABLE_SQL = `
@@ -79,6 +88,15 @@ CREATE TABLE IF NOT EXISTS customers (
   deposit_amount REAL NOT NULL DEFAULT 0.0,
   outstanding_balance REAL NOT NULL DEFAULT 0.0,
   status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+`;
+
+export const CREATE_DAILY_STOCKS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS daily_stocks (
+  date TEXT PRIMARY KEY,
+  opening_stock INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );

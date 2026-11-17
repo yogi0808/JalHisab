@@ -1,16 +1,19 @@
+import { useM3Colors } from "@/theme";
 import { Tabs } from "expo-router";
 import { SymbolView } from "expo-symbols";
 
 export default function TabLayout() {
+  const m3Colors = useM3Colors();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#0284C7",
-        tabBarInactiveTintColor: "#64748B",
+        tabBarActiveTintColor: m3Colors.primary,
+        tabBarInactiveTintColor: m3Colors.onSurfaceVariant,
         tabBarStyle: {
-          backgroundColor: "#ffffff",
-          borderTopColor: "#E2E8F0",
+          backgroundColor: m3Colors.surfaceContainer,
+          borderTopColor: m3Colors.outlineVariant,
         },
       }}
     >

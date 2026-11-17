@@ -1,30 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import HomeScreen from '@/screens/home';
 
-export default function HomeScreen() {
-  return (
-    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
-      <View style={styles.container}>
-        <Text style={styles.title}>Home</Text>
-      </View>
-    </SafeAreaView>
-  );
+export default function HomeRoute() {
+  return <HomeScreen />;
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-});
