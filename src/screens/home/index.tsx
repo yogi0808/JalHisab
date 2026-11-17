@@ -23,6 +23,7 @@ import {
 } from '@/services';
 import { AlertDialog, LoadingIndicator } from '@/components/ui';
 import { useAlertDialog } from '@/hooks/useAlertDialog';
+import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 import DashboardHeader from './components/DashboardHeader';
 import CustomerDeliveryCard from './components/CustomerDeliveryCard';
@@ -30,6 +31,7 @@ import StockModal from './components/StockModal';
 
 export function HomeScreen() {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
   const { showAlert, alertProps } = useAlertDialog();
 
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -305,9 +307,9 @@ export function HomeScreen() {
     } catch (err) {
       console.error('Failed to save delivery entry:', err);
       showAlert({
-        title: 'Error',
-        message: 'Failed to save delivery entry.',
-        confirmText: 'OK',
+        title: t('common.error'),
+        message: t('alerts.error'),
+        confirmText: t('common.ok'),
       });
       await loadData();
     } finally {
@@ -320,12 +322,11 @@ export function HomeScreen() {
   };
 
   const handleUndoDelivery = (customerId: number) => {
-    const customer = customers.find((c) => c.id === customerId);
     showAlert({
-      title: 'Undo Last Delivery',
-      message: `Undo today's last delivery entry for ${customer?.name || 'this customer'}? This will reverse their bottle balance.`,
-      confirmText: 'Undo Entry',
-      dismissText: 'Cancel',
+      title: t('delivery.undoDeliveryTitle'),
+      message: t('delivery.undoDeliveryMsg'),
+      confirmText: t('common.undo'),
+      dismissText: t('common.cancel'),
       isDestructive: true,
       onConfirm: async () => {
         try {
@@ -334,9 +335,9 @@ export function HomeScreen() {
         } catch (err) {
           console.error('Failed to undo delivery:', err);
           showAlert({
-            title: 'Error',
-            message: 'Could not undo delivery.',
-            confirmText: 'OK',
+            title: t('common.error'),
+            message: t('alerts.error'),
+            confirmText: t('common.ok'),
           });
         }
       },
@@ -344,12 +345,14 @@ export function HomeScreen() {
   };
 
   const todayFormatted = useMemo(() => {
-    return new Date().toLocaleDateString('en-IN', {
+    const locale =
+      language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : 'en-IN';
+    return new Date().toLocaleDateString(locale, {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
     });
-  }, []);
+  }, [language]);
 
   if (loading && !refreshing) {
     return (
@@ -362,7 +365,7 @@ export function HomeScreen() {
           <Text
             style={[styles.loadingText, { color: m3Colors.onSurfaceVariant }]}
           >
-            Loading dashboard...
+            {t('common.loading')}
           </Text>
         </View>
       </SafeAreaView>
@@ -430,8 +433,8 @@ export function HomeScreen() {
             </View>
             <Text style={[styles.emptyTitle, { color: m3Colors.onSurface }]}>
               {searchQuery
-                ? 'No matching active customers'
-                : 'No active customers'}
+                ? t('home.noCustomersFound')
+                : t('home.noActiveCustomers')}
             </Text>
             <Text
               style={[
@@ -440,8 +443,8 @@ export function HomeScreen() {
               ]}
             >
               {searchQuery
-                ? 'Try searching with another name or phone number.'
-                : 'Add customers from the Customers tab to track daily deliveries.'}
+                ? t('customer.noSearchResults')
+                : t('customer.noCustomersDesc')}
             </Text>
             {!searchQuery && (
               <TouchableOpacity
@@ -463,7 +466,7 @@ export function HomeScreen() {
                     { color: m3Colors.onPrimary },
                   ]}
                 >
-                  Add First Customer
+                  {t('customer.addCustomer')}
                 </Text>
               </TouchableOpacity>
             )}

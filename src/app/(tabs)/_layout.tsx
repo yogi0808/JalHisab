@@ -1,9 +1,11 @@
+import { useTranslation } from "@/i18n";
 import { useM3Colors } from "@/theme";
 import { Tabs } from "expo-router";
 import { SymbolView } from "expo-symbols";
 
 export default function TabLayout() {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
 
   return (
     <Tabs
@@ -20,7 +22,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: t("tabs.home"),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{
@@ -37,7 +39,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="customers"
         options={{
-          title: "Customers",
+          title: t("tabs.customers"),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{
@@ -54,7 +56,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="history"
         options={{
-          title: "History",
+          title: t("tabs.history"),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{

@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Customer } from '@/db/schema';
 import { LoadingIndicator } from '@/components/ui';
+import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 
 export interface CustomerDeliveryCardProps {
@@ -39,6 +40,7 @@ export function CustomerDeliveryCard({
   onUndoDelivery,
 }: CustomerDeliveryCardProps) {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
 
   const hasDeliveredToday =
     savedToday.deliveredToday > 0 || savedToday.returnedToday > 0;
@@ -128,8 +130,10 @@ export function CustomerDeliveryCard({
                     { color: m3Colors.onPrimaryContainer },
                   ]}
                 >
-                  Today: {savedToday.deliveredToday}F •{' '}
-                  {savedToday.returnedToday}E
+                  {t('delivery.todaySummaryBadge', {
+                    delivered: savedToday.deliveredToday,
+                    returned: savedToday.returnedToday,
+                  })}
                 </Text>
                 <SymbolView
                   name={{
@@ -155,7 +159,7 @@ export function CustomerDeliveryCard({
                   { color: m3Colors.onTertiaryContainer },
                 ]}
               >
-                ACTIVE
+                {t('common.active').toUpperCase()}
               </Text>
             </View>
           </View>
@@ -206,7 +210,7 @@ export function CustomerDeliveryCard({
           <Text
             style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
           >
-            Refill
+            {t('delivery.refill')}
           </Text>
           <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>
             ₹{item.jar_price}
@@ -230,7 +234,7 @@ export function CustomerDeliveryCard({
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Deposit
+              {t('delivery.deposit')}
             </Text>
             <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>
               ₹{item.jar_price_2}
@@ -264,7 +268,7 @@ export function CustomerDeliveryCard({
               },
             ]}
           >
-            Jars
+            {t('customer.bottleBalance')}
           </Text>
           <Text
             style={[
@@ -298,7 +302,7 @@ export function CustomerDeliveryCard({
                 { color: m3Colors.onErrorContainer },
               ]}
             >
-              Due
+              {t('customer.outstandingDue')}
             </Text>
             <Text
               style={[
@@ -337,8 +341,9 @@ export function CustomerDeliveryCard({
             />
             <Text
               style={[styles.fullIndicatorLabel, { color: m3Colors.primary }]}
+              numberOfLines={1}
             >
-              Full Jar
+              {t('delivery.fullJars')}
             </Text>
             {displayedFull > 0 && (
               <View
@@ -434,8 +439,11 @@ export function CustomerDeliveryCard({
               size={13}
               tintColor="#D97706"
             />
-            <Text style={[styles.emptyIndicatorLabel, { color: '#D97706' }]}>
-              Empty Jar
+            <Text
+              style={[styles.emptyIndicatorLabel, { color: '#D97706' }]}
+              numberOfLines={1}
+            >
+              {t('delivery.emptyJars')}
             </Text>
             {displayedEmpty > 0 && <View style={styles.activeDotEmpty} />}
           </View>
@@ -519,8 +527,8 @@ export function CustomerDeliveryCard({
               ]}
             >
               {deltaFull < 0 || deltaEmpty < 0
-                ? 'Adjust Entry:'
-                : 'New Entry:'}
+                ? `${t('common.edit')}:`
+                : `${t('delivery.logDelivery')}:`}
             </Text>
             <View style={styles.expandedSummaryChips}>
               {deltaFull > 0 && (
@@ -536,7 +544,7 @@ export function CustomerDeliveryCard({
                       { color: m3Colors.onPrimaryContainer },
                     ]}
                   >
-                    +{deltaFull} Full (₹{totalAmount})
+                    +{deltaFull} {t('delivery.fullJars')} (₹{totalAmount})
                   </Text>
                 </View>
               )}
@@ -553,7 +561,7 @@ export function CustomerDeliveryCard({
                       { color: m3Colors.onSurface },
                     ]}
                   >
-                    {deltaFull} Full (Correction)
+                    {deltaFull} {t('delivery.fullJars')}
                   </Text>
                 </View>
               )}
@@ -570,7 +578,7 @@ export function CustomerDeliveryCard({
                       { color: '#B45309' },
                     ]}
                   >
-                    +{deltaEmpty} Empty
+                    +{deltaEmpty} {t('delivery.emptyJars')}
                   </Text>
                 </View>
               )}
@@ -587,7 +595,7 @@ export function CustomerDeliveryCard({
                       { color: m3Colors.onSurface },
                     ]}
                   >
-                    {deltaEmpty} Empty (Correction)
+                    {deltaEmpty} {t('delivery.emptyJars')}
                   </Text>
                 </View>
               )}
@@ -603,7 +611,7 @@ export function CustomerDeliveryCard({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                Payment:
+                {t('home.payment')}:
               </Text>
               <TouchableOpacity
                 style={[
@@ -630,7 +638,7 @@ export function CustomerDeliveryCard({
                     },
                   ]}
                 >
-                  Cash Paid: ₹{totalAmount}
+                  {t('delivery.cash')}: ₹{totalAmount}
                 </Text>
               </TouchableOpacity>
 
@@ -659,7 +667,7 @@ export function CustomerDeliveryCard({
                     },
                   ]}
                 >
-                  Add to Due (₹0)
+                  {t('delivery.credit')} (₹0)
                 </Text>
               </TouchableOpacity>
             </View>
@@ -684,7 +692,7 @@ export function CustomerDeliveryCard({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                Cancel
+                {t('common.cancel')}
               </Text>
             </TouchableOpacity>
 
@@ -716,8 +724,8 @@ export function CustomerDeliveryCard({
                     ]}
                   >
                     {deltaFull > 0 && totalAmount > 0
-                      ? `Save Entry • ₹${isCash ? totalAmount : 0}`
-                      : 'Save Changes'}
+                      ? `${t('common.save')} • ₹${isCash ? totalAmount : 0}`
+                      : t('common.save')}
                   </Text>
                 </>
               )}
@@ -811,6 +819,7 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     paddingHorizontal: 14,
     paddingTop: 8,
@@ -906,6 +915,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
+    flexWrap: 'wrap',
+    gap: 6,
   },
   expandedSummaryTitle: {
     fontSize: 12,
@@ -914,6 +925,7 @@ const styles = StyleSheet.create({
   expandedSummaryChips: {
     flexDirection: 'row',
     gap: 6,
+    flexWrap: 'wrap',
   },
   expandedChipFull: {
     paddingHorizontal: 8,
@@ -938,6 +950,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginBottom: 10,
+    flexWrap: 'wrap',
   },
   paymentSelectorLabel: {
     fontSize: 11,

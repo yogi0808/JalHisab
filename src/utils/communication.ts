@@ -1,11 +1,92 @@
 import { Linking, Alert, Platform } from 'react-native';
+import { LanguageCode, en, hi, gu } from '@/i18n';
+import { getDatabase } from '@/db';
+
+export interface CommunicationOptions {
+  language?: LanguageCode;
+  t?: (key: string, params?: Record<string, string | number>) => string;
+}
+
+export type CommOptionOrLang = CommunicationOptions | LanguageCode;
+
+const translationsMap: Record<LanguageCode, typeof en.communication> = {
+  en: en.communication,
+  hi: hi.communication,
+  gu: gu.communication,
+};
+
+async function getStoredLanguage(): Promise<LanguageCode> {
+  try {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{ value: string }>(
+      'SELECT value FROM app_settings WHERE key = ?',
+      ['language']
+    );
+    if (row?.value === 'en' || row?.value === 'hi' || row?.value === 'gu') {
+      return row.value as LanguageCode;
+    }
+  } catch {
+    // fallback to English
+  }
+  return 'en';
+}
+
+function interpolate(template: string, params?: Record<string, string | number>): string {
+  if (!params) return template;
+  let result = template;
+  for (const [key, val] of Object.entries(params)) {
+    result = result.replace(new RegExp(`\\{${key}\\}`, 'g'), String(val));
+    result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), String(val));
+  }
+  return result;
+}
+
+function resolveText(
+  key: keyof typeof en.communication,
+  params?: Record<string, string | number>,
+  options?: CommOptionOrLang,
+  fallbackLang: LanguageCode = 'en'
+): string {
+  if (options && typeof options === 'object' && typeof options.t === 'function') {
+    return options.t(`communication.${key}`, params);
+  }
+
+  const lang: LanguageCode =
+    typeof options === 'string'
+      ? options
+      : options?.language ?? fallbackLang;
+
+  const dict = translationsMap[lang] || translationsMap.en;
+  const raw = dict[key] || translationsMap.en[key] || '';
+  return interpolate(raw, params);
+}
+
+function cleanPhoneNumber(phone: string): string {
+  let cleaned = phone.replace(/[^\d]/g, '');
+  if (cleaned.length === 10) {
+    cleaned = `91${cleaned}`;
+  }
+  return cleaned;
+}
 
 /**
- * Initiates a phone call to the given phone number.
+ * Initiates a phone call to the given phone number with localized alerts.
  */
-export async function makePhoneCall(phone: string | undefined | null): Promise<void> {
+export async function makePhoneCall(
+  phone: string | undefined | null,
+  options?: CommOptionOrLang
+): Promise<void> {
+  const fallbackLang =
+    options && (typeof options === 'string' || options.language)
+      ? typeof options === 'string'
+        ? options
+        : options.language!
+      : await getStoredLanguage();
+
   if (!phone || phone.trim() === '') {
-    Alert.alert('No Phone Number', 'This customer does not have a phone number saved.');
+    const title = resolveText('noPhoneTitle', undefined, options, fallbackLang);
+    const msg = resolveText('noPhoneMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
     return;
   }
 
@@ -17,35 +98,44 @@ export async function makePhoneCall(phone: string | undefined | null): Promise<v
     if (supported || Platform.OS === 'android') {
       await Linking.openURL(url);
     } else {
-      Alert.alert('Unable to Call', 'Your device does not support initiating calls from this link.');
+      const title = resolveText('unableToCallTitle', undefined, options, fallbackLang);
+      const msg = resolveText('unableToCallMsg', undefined, options, fallbackLang);
+      Alert.alert(title, msg);
     }
   } catch (err) {
     console.error('Error initiating call:', err);
-    Alert.alert('Call Error', 'Could not open phone dialer.');
+    const title = resolveText('callErrorTitle', undefined, options, fallbackLang);
+    const msg = resolveText('callErrorMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
   }
 }
 
 /**
- * Opens WhatsApp chat with the customer.
+ * Opens WhatsApp chat with customer greeting in English, Hindi, or Gujarati.
  */
 export async function openWhatsAppChat(
   phone: string | undefined | null,
-  customerName?: string
+  customerName?: string,
+  options?: CommOptionOrLang
 ): Promise<void> {
+  const fallbackLang =
+    options && (typeof options === 'string' || options.language)
+      ? typeof options === 'string'
+        ? options
+        : options.language!
+      : await getStoredLanguage();
+
   if (!phone || phone.trim() === '') {
-    Alert.alert('No Phone Number', 'This customer does not have a phone number saved.');
+    const title = resolveText('noPhoneTitle', undefined, options, fallbackLang);
+    const msg = resolveText('noPhoneMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
     return;
   }
 
-  let cleaned = phone.replace(/[^\d]/g, '');
-  // If standard Indian 10-digit number without country code, prepend 91
-  if (cleaned.length === 10) {
-    cleaned = `91${cleaned}`;
-  }
-
+  const cleaned = cleanPhoneNumber(phone);
   const greeting = customerName
-    ? `Hello ${customerName}, regards from JalHisab water supply.`
-    : 'Hello, regards from JalHisab water supply.';
+    ? resolveText('greetingWithName', { customerName }, options, fallbackLang)
+    : resolveText('greeting', undefined, options, fallbackLang);
 
   const url = `https://wa.me/${cleaned}?text=${encodeURIComponent(greeting)}`;
 
@@ -53,6 +143,102 @@ export async function openWhatsAppChat(
     await Linking.openURL(url);
   } catch (err) {
     console.error('Error opening WhatsApp:', err);
-    Alert.alert('WhatsApp Error', 'Could not launch WhatsApp.');
+    const title = resolveText('whatsappErrorTitle', undefined, options, fallbackLang);
+    const msg = resolveText('whatsappErrorMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
+  }
+}
+
+/**
+ * Sends a localized bill summary to the customer via WhatsApp.
+ */
+export async function sendWhatsAppBill(
+  phone: string | undefined | null,
+  customerName: string,
+  bottleBalance: number,
+  outstandingDue: number,
+  options?: CommOptionOrLang
+): Promise<void> {
+  const fallbackLang =
+    options && (typeof options === 'string' || options.language)
+      ? typeof options === 'string'
+        ? options
+        : options.language!
+      : await getStoredLanguage();
+
+  if (!phone || phone.trim() === '') {
+    const title = resolveText('noPhoneTitle', undefined, options, fallbackLang);
+    const msg = resolveText('noPhoneMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
+    return;
+  }
+
+  const cleaned = cleanPhoneNumber(phone);
+  const text = resolveText(
+    'billSummary',
+    {
+      customerName: customerName || 'Customer',
+      bottles: bottleBalance,
+      due: outstandingDue,
+    },
+    options,
+    fallbackLang
+  );
+
+  const url = `https://wa.me/${cleaned}?text=${encodeURIComponent(text)}`;
+
+  try {
+    await Linking.openURL(url);
+  } catch (err) {
+    console.error('Error opening WhatsApp for bill:', err);
+    const title = resolveText('whatsappErrorTitle', undefined, options, fallbackLang);
+    const msg = resolveText('whatsappErrorMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
+  }
+}
+
+/**
+ * Sends a localized payment reminder to the customer via WhatsApp.
+ */
+export async function sendWhatsAppReminder(
+  phone: string | undefined | null,
+  customerName: string,
+  amount: number,
+  options?: CommOptionOrLang
+): Promise<void> {
+  const fallbackLang =
+    options && (typeof options === 'string' || options.language)
+      ? typeof options === 'string'
+        ? options
+        : options.language!
+      : await getStoredLanguage();
+
+  if (!phone || phone.trim() === '') {
+    const title = resolveText('noPhoneTitle', undefined, options, fallbackLang);
+    const msg = resolveText('noPhoneMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
+    return;
+  }
+
+  const cleaned = cleanPhoneNumber(phone);
+  const text = resolveText(
+    'reminder',
+    {
+      customerName: customerName || 'Customer',
+      amount,
+    },
+    options,
+    fallbackLang
+  );
+
+  const url = `https://wa.me/${cleaned}?text=${encodeURIComponent(text)}`;
+
+  try {
+    await Linking.openURL(url);
+  } catch (err) {
+    console.error('Error opening WhatsApp for reminder:', err);
+    const title = resolveText('whatsappErrorTitle', undefined, options, fallbackLang);
+    const msg = resolveText('whatsappErrorMsg', undefined, options, fallbackLang);
+    Alert.alert(title, msg);
   }
 }

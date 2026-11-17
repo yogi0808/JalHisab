@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { BottomSheet } from '@/components/ui';
+import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 
 export interface StockModalProps {
@@ -24,6 +25,7 @@ export function StockModal({
   onSaveStock,
 }: StockModalProps) {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
   const [stockInput, setStockInput] = useState('50');
 
   useEffect(() => {
@@ -70,7 +72,7 @@ export function StockModal({
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.modalTitle, { color: m3Colors.onSurface }]}>
-            Today's Opening Stock
+            {t('stockModal.title')}
           </Text>
           <Text
             style={[
@@ -78,7 +80,7 @@ export function StockModal({
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            Set full jars loaded in vehicle for today's deliveries
+            {t('stockModal.subtitle')}
           </Text>
         </View>
       </View>
@@ -96,7 +98,7 @@ export function StockModal({
             { color: m3Colors.onSurfaceVariant },
           ]}
         >
-          Number of Full Jars
+          {t('stockModal.numberLabel')}
         </Text>
         <View style={styles.modalStepperContainer}>
           <TouchableOpacity
@@ -131,7 +133,7 @@ export function StockModal({
             value={stockInput}
             onChangeText={setStockInput}
             keyboardType="numeric"
-            placeholder="0"
+            placeholder={t('stockModal.inputPlaceholder') || '0'}
             placeholderTextColor={m3Colors.onSurfaceVariant}
             textAlign="center"
             maxLength={4}
@@ -212,7 +214,7 @@ export function StockModal({
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            Cancel
+            {t('stockModal.cancel')}
           </Text>
         </TouchableOpacity>
 
@@ -234,7 +236,7 @@ export function StockModal({
               { color: m3Colors.onPrimary },
             ]}
           >
-            {isDayActivated ? 'Update Stock' : 'Start Day'}
+            {isDayActivated ? t('stockModal.updateStock') : t('home.startDay')}
           </Text>
         </TouchableOpacity>
       </View>

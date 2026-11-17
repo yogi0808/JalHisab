@@ -5,6 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { Customer } from '@/db/schema';
 import { makePhoneCall, openWhatsAppChat } from '@/utils/communication';
 import { useM3Colors } from '@/theme';
+import { useTranslation } from '@/i18n';
 
 export interface CustomerListItemProps {
   customer: Customer;
@@ -13,6 +14,7 @@ export interface CustomerListItemProps {
 
 export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
   const isActive = customer.status === 'active';
 
   const handlePress = () => {
@@ -71,7 +73,7 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
               },
             ]}
           >
-            {isActive ? 'ACTIVE' : 'INACTIVE'}
+            {isActive ? t('common.active').toUpperCase() : t('common.inactive').toUpperCase()}
           </Text>
         </View>
       </View>
@@ -105,7 +107,9 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
             },
           ]}
         >
-          <Text style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}>Refill</Text>
+          <Text style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}>
+            {t('delivery.refill')}
+          </Text>
           <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>₹{customer.jar_price}</Text>
         </View>
 
@@ -120,7 +124,9 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
               },
             ]}
           >
-            <Text style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}>Deposit</Text>
+            <Text style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}>
+              {t('delivery.deposit')}
+            </Text>
             <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>₹{customer.jar_price_2}</Text>
           </View>
         ) : null}
@@ -151,7 +157,7 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
               },
             ]}
           >
-            Jars
+            {language === 'hi' ? 'जार' : language === 'gu' ? 'જાર' : 'Jars'}
           </Text>
           <Text
             style={[
@@ -179,7 +185,9 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
               },
             ]}
           >
-            <Text style={[styles.metricLabel, { color: m3Colors.onErrorContainer }]}>Due</Text>
+            <Text style={[styles.metricLabel, { color: m3Colors.onErrorContainer }]}>
+              {language === 'hi' ? 'बकाया' : language === 'gu' ? 'બાકી' : 'Due'}
+            </Text>
             <Text style={[styles.metricValue, { color: m3Colors.onErrorContainer }]}>
               ₹{customer.outstanding_balance}
             </Text>
@@ -200,7 +208,7 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
           activeOpacity={0.8}
           onPress={(e) => {
             e.stopPropagation();
-            makePhoneCall(customer.phone);
+            makePhoneCall(customer.phone, { language, t });
           }}
         >
           <SymbolView
@@ -208,7 +216,9 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
             size={15}
             tintColor={m3Colors.primary}
           />
-          <Text style={[styles.actionButtonText, { color: m3Colors.primary }]}>Call</Text>
+          <Text style={[styles.actionButtonText, { color: m3Colors.primary }]}>
+            {t('customer.call')}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -222,7 +232,7 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
           activeOpacity={0.8}
           onPress={(e) => {
             e.stopPropagation();
-            openWhatsAppChat(customer.phone, customer.name);
+            openWhatsAppChat(customer.phone, customer.name, { language, t });
           }}
         >
           <SymbolView
@@ -230,7 +240,9 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
             size={15}
             tintColor={m3Colors.tertiary}
           />
-          <Text style={[styles.actionButtonText, { color: m3Colors.tertiary }]}>WhatsApp</Text>
+          <Text style={[styles.actionButtonText, { color: m3Colors.tertiary }]}>
+            {t('customer.whatsapp')}
+          </Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>

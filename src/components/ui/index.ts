@@ -5,3 +5,5 @@ export * from './SearchBar';
 export * from './BottomSheet';
 export * from './Switch';
 export * from './Button';
+export * from './LanguageSelector';
+

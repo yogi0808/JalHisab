@@ -1,6 +1,7 @@
 import { LoadingIndicator } from "@/components/ui";
 import { DeliveryWithCustomer } from "@/db/schema";
 import { useM3Colors } from "@/theme";
+import { useTranslation } from "@/i18n";
 import { SymbolView } from "expo-symbols";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -23,6 +24,7 @@ export function DeliveryHistoryList({
   pageSize = 20,
 }: DeliveryHistoryListProps) {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
 
   return (
     <View
@@ -38,12 +40,20 @@ export function DeliveryHistoryList({
         <Text
           style={[styles.ledgerSectionTitle, { color: m3Colors.onSurface }]}
         >
-          Delivery History
+          {t('history.title')}
         </Text>
         <Text
           style={[styles.ledgerCount, { color: m3Colors.onSurfaceVariant }]}
         >
-          {totalRecords > 0
+          {language === 'hi'
+            ? totalRecords > 0
+              ? `${totalRecords} में से ${deliveries.length} रिकॉर्ड`
+              : `${deliveries.length} रिकॉर्ड`
+            : language === 'gu'
+            ? totalRecords > 0
+              ? `${totalRecords} માંથી ${deliveries.length} રેકોર્ડ`
+              : `${deliveries.length} રેકોર્ડ`
+            : totalRecords > 0
             ? `${deliveries.length} of ${totalRecords} records`
             : `${deliveries.length} records`}
         </Text>
@@ -57,69 +67,95 @@ export function DeliveryHistoryList({
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            No delivery transactions recorded for this customer yet.
+            {t('customer.noDeliveriesYet')}
           </Text>
         </View>
       ) : (
         <>
-          {deliveries.map((deliv) => (
-            <View
-              key={deliv.id}
-              style={[
-                styles.ledgerItem,
-                { borderBottomColor: m3Colors.outlineVariant },
-              ]}
-            >
-              <View style={styles.ledgerItemLeft}>
-                <Text
-                  style={[styles.ledgerDate, { color: m3Colors.onSurface }]}
-                >
-                  {new Date(deliv.date).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </Text>
-                <View style={styles.ledgerCanStats}>
+          {deliveries.map((deliv) => {
+            const methodLabel =
+              deliv.payment_method === 'cash'
+                ? t('delivery.cash')
+                : deliv.payment_method === 'online'
+                ? t('delivery.online')
+                : deliv.payment_method === 'credit'
+                ? t('delivery.credit')
+                : deliv.payment_method;
+
+            return (
+              <View
+                key={deliv.id}
+                style={[
+                  styles.ledgerItem,
+                  { borderBottomColor: m3Colors.outlineVariant },
+                ]}
+              >
+                <View style={styles.ledgerItemLeft}>
+                  <Text
+                    style={[styles.ledgerDate, { color: m3Colors.onSurface }]}
+                  >
+                    {new Date(deliv.date).toLocaleDateString(
+                      language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : undefined,
+                      {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      }
+                    )}
+                  </Text>
+                  <View style={styles.ledgerCanStats}>
+                    <Text
+                      style={[
+                        styles.ledgerDelivered,
+                        { color: m3Colors.tertiary },
+                      ]}
+                    >
+                      {language === 'hi'
+                        ? `+${deliv.delivered_jars} भरा`
+                        : language === 'gu'
+                        ? `+${deliv.delivered_jars} ભરેલ`
+                        : `+${deliv.delivered_jars} Full`}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.ledgerReturned,
+                        { color: m3Colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {language === 'hi'
+                        ? `-${deliv.returned_jars} खाली`
+                        : language === 'gu'
+                        ? `-${deliv.returned_jars} ખાલી`
+                        : `-${deliv.returned_jars} Empty`}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.ledgerItemRight}>
                   <Text
                     style={[
-                      styles.ledgerDelivered,
-                      { color: m3Colors.tertiary },
+                      styles.ledgerAmount,
+                      { color: m3Colors.onSurface },
                     ]}
                   >
-                    +{deliv.delivered_jars} Full
+                    ₹{deliv.amount}
                   </Text>
                   <Text
                     style={[
-                      styles.ledgerReturned,
+                      styles.ledgerPaid,
                       { color: m3Colors.onSurfaceVariant },
                     ]}
                   >
-                    -{deliv.returned_jars} Empty
+                    {language === 'hi'
+                      ? `भुगतान: ₹${deliv.payment_received} (${methodLabel})`
+                      : language === 'gu'
+                      ? `ચૂકવેલ: ₹${deliv.payment_received} (${methodLabel})`
+                      : `Paid: ₹${deliv.payment_received} (${methodLabel})`}
                   </Text>
                 </View>
               </View>
-
-              <View style={styles.ledgerItemRight}>
-                <Text
-                  style={[
-                    styles.ledgerAmount,
-                    { color: m3Colors.onSurface },
-                  ]}
-                >
-                  ₹{deliv.amount}
-                </Text>
-                <Text
-                  style={[
-                    styles.ledgerPaid,
-                    { color: m3Colors.onSurfaceVariant },
-                  ]}
-                >
-                  Paid: ₹{deliv.payment_received} ({deliv.payment_method})
-                </Text>
-              </View>
-            </View>
-          ))}
+            );
+          })}
 
           {loadingMore && (
             <View style={styles.ledgerLoaderRow}>
@@ -130,7 +166,7 @@ export function DeliveryHistoryList({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                Loading more records...
+                {t('common.loading')}
               </Text>
             </View>
           )}
@@ -162,7 +198,11 @@ export function DeliveryHistoryList({
                   { color: m3Colors.primary },
                 ]}
               >
-                Load More History ({deliveries.length}/{totalRecords})
+                {language === 'hi'
+                  ? `और रिकॉर्ड देखें (${deliveries.length}/${totalRecords})`
+                  : language === 'gu'
+                  ? `વધુ રેકોર્ડ જુઓ (${deliveries.length}/${totalRecords})`
+                  : `Load More History (${deliveries.length}/${totalRecords})`}
               </Text>
             </TouchableOpacity>
           )}
@@ -175,7 +215,11 @@ export function DeliveryHistoryList({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                All {totalRecords} records loaded
+                {language === 'hi'
+                  ? `सभी ${totalRecords} रिकॉर्ड लोड हो गए`
+                  : language === 'gu'
+                  ? `બધા ${totalRecords} રેકોર્ડ લોડ થઈ ગયા`
+                  : `All ${totalRecords} records loaded`}
               </Text>
             </View>
           )}

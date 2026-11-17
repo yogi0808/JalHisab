@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { DashboardStats } from '@/db/schema';
 import { SearchBar } from '@/components/ui';
+import { LanguageSelector } from '@/components/ui/LanguageSelector';
+import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 
 export interface DashboardHeaderProps {
@@ -24,6 +26,7 @@ export function DashboardHeader({
   onOpenStockModal,
 }: DashboardHeaderProps) {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
   const isDayActivated = stats.openingStockToday !== null;
 
   const deliveryProgress = useMemo(() => {
@@ -38,9 +41,9 @@ export function DashboardHeader({
     <View style={styles.headerSection}>
       {/* Top Header Bar */}
       <View style={styles.topBar}>
-        <View>
+        <View style={styles.appTitleContainer}>
           <Text style={[styles.appTitle, { color: m3Colors.onBackground }]}>
-            JalHisab
+            {t('common.appName')}
           </Text>
           <View style={styles.dateRow}>
             <SymbolView
@@ -64,6 +67,9 @@ export function DashboardHeader({
         </View>
 
         <View style={styles.topBarActions}>
+          {/* Direct Language Selector trigger chip & modal */}
+          <LanguageSelector />
+
           {/* History Shortcut */}
           <TouchableOpacity
             style={[
@@ -75,6 +81,8 @@ export function DashboardHeader({
             ]}
             activeOpacity={0.8}
             onPress={() => router.push('/(tabs)/history')}
+            accessibilityRole="button"
+            accessibilityLabel={t('home.historyShortcut')}
           >
             <SymbolView
               name={{
@@ -91,7 +99,7 @@ export function DashboardHeader({
                 { color: m3Colors.primary },
               ]}
             >
-              History
+              {t('home.historyShortcut')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -120,10 +128,11 @@ export function DashboardHeader({
             />
             <Text
               style={[styles.summaryCardTitle, { color: m3Colors.onSurface }]}
+              numberOfLines={1}
             >
               {isDayActivated
-                ? "Today's Delivery Shift"
-                : 'Shift Not Started'}
+                ? t('home.todayShift')
+                : t('home.shiftNotStarted')}
             </Text>
           </View>
 
@@ -138,6 +147,12 @@ export function DashboardHeader({
             ]}
             activeOpacity={0.7}
             onPress={onOpenStockModal}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isDayActivated
+                ? t('home.editStock')
+                : t('home.setStock')
+            }
           >
             <SymbolView
               name={{
@@ -150,8 +165,8 @@ export function DashboardHeader({
             />
             <Text style={[styles.editStockText, { color: m3Colors.primary }]}>
               {isDayActivated
-                ? `Stock: ${stats.openingStockToday}`
-                : 'Set Stock'}
+                ? t('home.stockCount', { count: stats.openingStockToday ?? 0 })
+                : t('home.setStock')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -189,7 +204,7 @@ export function DashboardHeader({
               <Text
                 style={[styles.activateTitle, { color: m3Colors.onSurface }]}
               >
-                Enter Today's Truck Stock
+                {t('home.enterTruckStock')}
               </Text>
               <Text
                 style={[
@@ -197,7 +212,7 @@ export function DashboardHeader({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                How many full jars are you starting with today?
+                {t('home.truckStockSubtitle')}
               </Text>
             </View>
             <View
@@ -212,7 +227,7 @@ export function DashboardHeader({
                   { color: m3Colors.onPrimary },
                 ]}
               >
-                Start Day
+                {t('home.startDay')}
               </Text>
             </View>
           </TouchableOpacity>
@@ -231,7 +246,7 @@ export function DashboardHeader({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                TRUCK INVENTORY
+                {t('home.truckInventory')}
               </Text>
 
               <View style={styles.inventoryGrid}>
@@ -250,8 +265,9 @@ export function DashboardHeader({
                       styles.invLabel,
                       { color: m3Colors.onSurfaceVariant },
                     ]}
+                    numberOfLines={1}
                   >
-                    Loaded Stock
+                    {t('home.loadedStock')}
                   </Text>
                   <Text
                     style={[styles.invValue, { color: m3Colors.onSurface }]}
@@ -263,8 +279,9 @@ export function DashboardHeader({
                       styles.invSubtext,
                       { color: m3Colors.onSurfaceVariant },
                     ]}
+                    numberOfLines={1}
                   >
-                    Starting Jars
+                    {t('home.startingJars')}
                   </Text>
                 </View>
 
@@ -283,8 +300,9 @@ export function DashboardHeader({
                       styles.invLabel,
                       { color: m3Colors.onPrimaryContainer },
                     ]}
+                    numberOfLines={1}
                   >
-                    Delivered
+                    {t('home.delivered')}
                   </Text>
                   <Text
                     style={[
@@ -299,8 +317,9 @@ export function DashboardHeader({
                       styles.invSubtext,
                       { color: m3Colors.onPrimaryContainer, opacity: 0.8 },
                     ]}
+                    numberOfLines={1}
                   >
-                    Given to Customers
+                    {t('home.givenToCustomers')}
                   </Text>
                 </View>
 
@@ -329,8 +348,9 @@ export function DashboardHeader({
                             : m3Colors.tertiary,
                       },
                     ]}
+                    numberOfLines={1}
                   >
-                    In Truck Left
+                    {t('home.inTruckLeft')}
                   </Text>
                   <Text
                     style={[
@@ -356,8 +376,9 @@ export function DashboardHeader({
                         opacity: 0.8,
                       },
                     ]}
+                    numberOfLines={1}
                   >
-                    Full Jars Left
+                    {t('home.fullJarsLeft')}
                   </Text>
                 </View>
               </View>
@@ -387,8 +408,11 @@ export function DashboardHeader({
                       { color: m3Colors.onSurfaceVariant },
                     ]}
                   >
-                    {deliveryProgress}% Delivered ({stats.deliveredJarsToday}/
-                    {stats.openingStockToday})
+                    {t('home.deliveryProgress', {
+                      progress: deliveryProgress,
+                      delivered: stats.deliveredJarsToday,
+                      total: stats.openingStockToday ?? 0,
+                    })}
                   </Text>
                   <Text
                     style={[
@@ -396,7 +420,9 @@ export function DashboardHeader({
                       { color: m3Colors.tertiary },
                     ]}
                   >
-                    {stats.remainingStockToday} jars available
+                    {t('home.jarsAvailable', {
+                      count: stats.remainingStockToday ?? 0,
+                    })}
                   </Text>
                 </View>
               </View>
@@ -410,7 +436,7 @@ export function DashboardHeader({
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                COLLECTIONS & REVENUE
+                {t('home.collectionsRevenue')}
               </Text>
 
               <View style={styles.collectionsGrid}>
@@ -446,8 +472,9 @@ export function DashboardHeader({
                         styles.collLabel,
                         { color: m3Colors.onSurfaceVariant },
                       ]}
+                      numberOfLines={1}
                     >
-                      Empty Jars
+                      {t('home.emptyJars')}
                     </Text>
                   </View>
                   <Text style={[styles.collValue, { color: '#D97706' }]}>
@@ -458,8 +485,9 @@ export function DashboardHeader({
                       styles.collSubtext,
                       { color: m3Colors.onSurfaceVariant },
                     ]}
+                    numberOfLines={1}
                   >
-                    Collected on Truck
+                    {t('home.collectedOnTruck')}
                   </Text>
                 </View>
 
@@ -495,8 +523,9 @@ export function DashboardHeader({
                         styles.collLabel,
                         { color: m3Colors.onSurfaceVariant },
                       ]}
+                      numberOfLines={1}
                     >
-                      Payment
+                      {t('home.payment')}
                     </Text>
                   </View>
                   <Text
@@ -509,8 +538,9 @@ export function DashboardHeader({
                       styles.collSubtext,
                       { color: m3Colors.onSurfaceVariant },
                     ]}
+                    numberOfLines={1}
                   >
-                    Received Today
+                    {t('home.receivedToday')}
                   </Text>
                 </View>
               </View>
@@ -523,7 +553,7 @@ export function DashboardHeader({
       <View style={styles.sectionHeadingRow}>
         <View style={styles.sectionTitleWithBadge}>
           <Text style={[styles.sectionTitle, { color: m3Colors.onSurface }]}>
-            Active Customers
+            {t('home.activeCustomers')}
           </Text>
           <View
             style={[
@@ -549,7 +579,7 @@ export function DashboardHeader({
       {/* Search Input using Native Material 3 SearchBar */}
       <SearchBar
         value={searchQuery}
-        placeholder="Search active customer by name, address, or phone..."
+        placeholder={t('home.searchCustomerPlaceholder')}
         onChangeText={onChangeSearchQuery}
         style={styles.searchBarWrapper}
       />
@@ -568,6 +598,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  appTitleContainer: {
+    minWidth: 120,
   },
   appTitle: {
     fontSize: 28,
@@ -588,6 +623,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
   historyShortcut: {
     flexDirection: 'row',
@@ -618,11 +654,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
+    gap: 8,
   },
   shiftStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
+    marginRight: 6,
   },
   statusIndicatorDot: {
     width: 8,
@@ -633,6 +672,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.2,
+    flexShrink: 1,
   },
   editStockBadge: {
     flexDirection: 'row',
@@ -709,6 +749,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     marginBottom: 2,
+    textAlign: 'center',
   },
   invValue: {
     fontSize: 18,
@@ -718,6 +759,7 @@ const styles = StyleSheet.create({
   invSubtext: {
     fontSize: 9,
     marginTop: 2,
+    textAlign: 'center',
   },
   progressContainer: {
     marginTop: 2,
@@ -736,6 +778,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 5,
+    flexWrap: 'wrap',
+    gap: 4,
   },
   progressText: {
     fontSize: 11,
@@ -782,6 +826,7 @@ const styles = StyleSheet.create({
   collSubtext: {
     fontSize: 9,
     marginTop: 2,
+    textAlign: 'center',
   },
   sectionHeadingRow: {
     flexDirection: 'row',

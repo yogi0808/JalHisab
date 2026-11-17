@@ -6,6 +6,7 @@ import {
   updateCustomer,
 } from "@/services";
 import { useM3Colors } from "@/theme";
+import { useTranslation } from "@/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import React, { useEffect, useState } from "react";
@@ -35,6 +36,7 @@ export function CustomerFormScreen({
 }: CustomerFormScreenProps) {
   const insets = useSafeAreaInsets();
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId =
     propCustomerId !== undefined
@@ -116,23 +118,20 @@ export function CustomerFormScreen({
   const handleSave = async () => {
     if (!name.trim()) {
       showAlert({
-        title: "Required Field",
-        message:
-          mode === "create"
-            ? "Please enter customer name."
-            : "Customer name cannot be empty.",
-        confirmText: "OK",
-        dismissText: "Close",
+        title: t('common.error'),
+        message: t('customer.validationNameRequired'),
+        confirmText: t('common.ok'),
+        dismissText: t('common.close'),
       });
       return;
     }
 
     if (phoneNumber.trim() && phoneNumber.trim().length !== 10) {
       showAlert({
-        title: "Invalid Phone Number",
-        message: "Please enter a valid 10-digit Indian mobile number.",
-        confirmText: "OK",
-        dismissText: "Close",
+        title: t('alerts.invalidNumber'),
+        message: t('customer.validationPhoneInvalid'),
+        confirmText: t('common.ok'),
+        dismissText: t('common.close'),
       });
       return;
     }
@@ -162,10 +161,10 @@ export function CustomerFormScreen({
         });
 
         showAlert({
-          title: "Success",
-          message: "Customer added successfully!",
-          confirmText: "View Profile",
-          dismissText: "Done",
+          title: t('alerts.success'),
+          message: t('alerts.customerAdded'),
+          confirmText: t('common.view'),
+          dismissText: t('common.done'),
           onConfirm: () => router.replace(`/customer/${created.id}` as any),
           onDismiss: () => router.back(),
         });
@@ -182,10 +181,10 @@ export function CustomerFormScreen({
         });
 
         showAlert({
-          title: "Success",
-          message: "Customer updated successfully!",
-          confirmText: "OK",
-          dismissText: "Done",
+          title: t('alerts.success'),
+          message: t('alerts.customerUpdated'),
+          confirmText: t('common.ok'),
+          dismissText: t('common.done'),
           onConfirm: () => router.back(),
           onDismiss: () => router.back(),
         });
@@ -198,14 +197,22 @@ export function CustomerFormScreen({
         err,
       );
       showAlert({
-        title: "Error",
+        title: t('common.error'),
         message:
           err.message ||
           (mode === "create"
-            ? "Could not save customer details."
-            : "Could not update customer details."),
-        confirmText: "OK",
-        dismissText: "Close",
+            ? (language === 'hi'
+                ? 'ग्राहक विवरण सहेजा नहीं जा सका।'
+                : language === 'gu'
+                ? 'ગ્રાહકની વિગત સાચવી શકાઈ નથી.'
+                : 'Could not save customer details.')
+            : (language === 'hi'
+                ? 'ग्राहक विवरण अपडेट नहीं किया जा सका।'
+                : language === 'gu'
+                ? 'ગ્રાહકની વિગત અપડેટ કરી શકાઈ નથી.'
+                : 'Could not update customer details.')),
+        confirmText: t('common.ok'),
+        dismissText: t('common.close'),
       });
     } finally {
       setSaving(false);
@@ -223,7 +230,7 @@ export function CustomerFormScreen({
           <Text
             style={[styles.loadingText, { color: m3Colors.onSurfaceVariant }]}
           >
-            Loading customer data...
+            {t('common.loading')}
           </Text>
         </View>
       </SafeAreaView>
@@ -271,7 +278,7 @@ export function CustomerFormScreen({
             />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: m3Colors.onSurface }]}>
-            {isCreate ? "Add New Customer" : "Edit Customer"}
+            {isCreate ? t('customer.addCustomer') : t('customer.editCustomer')}
           </Text>
           <View style={{ width: 40 }} />
         </View>
@@ -300,7 +307,7 @@ export function CustomerFormScreen({
             <Text
               style={[styles.sectionHeader, { color: m3Colors.onSurface }]}
             >
-              Customer Details
+              {t('customer.customerDetails')}
             </Text>
 
             {/* Name Input */}
@@ -308,7 +315,7 @@ export function CustomerFormScreen({
               <Text
                 style={[styles.inputLabel, { color: m3Colors.onSurface }]}
               >
-                Full Name{" "}
+                {t('customer.nameLabel')}{" "}
                 <Text
                   style={[styles.requiredStar, { color: m3Colors.error }]}
                 >
@@ -324,7 +331,7 @@ export function CustomerFormScreen({
                     color: m3Colors.onSurface,
                   },
                 ]}
-                placeholder="e.g. Ramesh Patel or Shreeji Dairy"
+                placeholder={t('customer.namePlaceholder')}
                 placeholderTextColor={m3Colors.onSurfaceVariant}
                 value={name}
                 onChangeText={setName}
@@ -338,7 +345,7 @@ export function CustomerFormScreen({
                 <Text
                   style={[styles.inputLabel, { color: m3Colors.onSurface }]}
                 >
-                  Mobile Number
+                  {t('customer.phoneLabel')}
                 </Text>
                 {phoneNumber.length > 0 && (
                   <Text
@@ -351,7 +358,11 @@ export function CustomerFormScreen({
                       },
                     ]}
                   >
-                    {phoneNumber.length}/10 digits
+                    {language === 'hi'
+                      ? `${phoneNumber.length}/10 अंक`
+                      : language === 'gu'
+                      ? `${phoneNumber.length}/10 અંક`
+                      : `${phoneNumber.length}/10 digits`}
                   </Text>
                 )}
               </View>
@@ -387,7 +398,7 @@ export function CustomerFormScreen({
                     styles.phoneTextInput,
                     { color: m3Colors.onSurface },
                   ]}
-                  placeholder="98765 43210"
+                  placeholder={t('customer.phonePlaceholder')}
                   placeholderTextColor={m3Colors.onSurfaceVariant}
                   value={phoneNumber}
                   onChangeText={handlePhoneChange}
@@ -419,7 +430,7 @@ export function CustomerFormScreen({
               <Text
                 style={[styles.inputLabel, { color: m3Colors.onSurface }]}
               >
-                Delivery Address
+                {t('customer.addressLabel')}
               </Text>
               <TextInput
                 style={[
@@ -431,7 +442,7 @@ export function CustomerFormScreen({
                     color: m3Colors.onSurface,
                   },
                 ]}
-                placeholder="Flat / Shop No., Building, Street, Landmark"
+                placeholder={t('customer.addressPlaceholder')}
                 placeholderTextColor={m3Colors.onSurfaceVariant}
                 value={address}
                 onChangeText={setAddress}
@@ -456,7 +467,7 @@ export function CustomerFormScreen({
               <Text
                 style={[styles.sectionHeader, { color: m3Colors.onSurface }]}
               >
-                Jar Pricing
+                {language === 'hi' ? 'जार मूल्य निर्धारण' : language === 'gu' ? 'જાર ભાવ વિગત' : 'Jar Pricing'}
               </Text>
               <Text
                 style={[
@@ -467,7 +478,7 @@ export function CustomerFormScreen({
                   },
                 ]}
               >
-                Per Canister
+                {language === 'hi' ? 'प्रति जार' : language === 'gu' ? 'પ્રતિ જાર' : 'Per Canister'}
               </Text>
             </View>
             <Text
@@ -476,8 +487,11 @@ export function CustomerFormScreen({
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Configure custom refill and container deposit rates for this
-              customer.
+              {language === 'hi'
+                ? 'इस ग्राहक के लिए रिफिल और कंटेनर अमानत दर निर्धारित करें।'
+                : language === 'gu'
+                ? 'આ ગ્રાહક માટે રિફિલ અને કન્ટેનર ડિપોઝિટ દર સેટ કરો.'
+                : 'Configure custom refill and container deposit rates for this customer.'}
             </Text>
 
             <View style={styles.twoColumnGrid}>
@@ -486,7 +500,7 @@ export function CustomerFormScreen({
                 <Text
                   style={[styles.inputLabel, { color: m3Colors.onSurface }]}
                 >
-                  Refill Price
+                  {t('delivery.refill')}
                 </Text>
                 <View
                   style={[
@@ -533,7 +547,7 @@ export function CustomerFormScreen({
                     { color: m3Colors.onSurfaceVariant },
                   ]}
                 >
-                  Standard refill
+                  {t('customer.refillPriceDesc')}
                 </Text>
               </View>
 
@@ -542,7 +556,7 @@ export function CustomerFormScreen({
                 <Text
                   style={[styles.inputLabel, { color: m3Colors.onSurface }]}
                 >
-                  Deposit / New Jar
+                  {t('delivery.deposit')}
                 </Text>
                 <View
                   style={[
@@ -589,7 +603,7 @@ export function CustomerFormScreen({
                     { color: m3Colors.onSurfaceVariant },
                   ]}
                 >
-                  Container rate
+                  {t('customer.depositPriceDesc')}
                 </Text>
               </View>
             </View>
@@ -608,7 +622,7 @@ export function CustomerFormScreen({
             <Text
               style={[styles.sectionHeader, { color: m3Colors.onSurface }]}
             >
-              Opening Balances
+              {language === 'hi' ? 'शुरुआती बैलेंस' : language === 'gu' ? 'શરૂઆતનું બેલેન્સ' : 'Opening Balances'}
             </Text>
             <Text
               style={[
@@ -616,8 +630,11 @@ export function CustomerFormScreen({
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Set starting inventory count and outstanding balance if migrating
-              an existing customer.
+              {language === 'hi'
+                ? 'मौजूदा ग्राहक के लिए शुरुआती जार संख्या और बकाया राशि दर्ज करें।'
+                : language === 'gu'
+                ? 'હાલના ગ્રાહક માટે શરૂઆતની જાર સંખ્યા અને બાકી રકમ સેટ કરો.'
+                : 'Set starting inventory count and outstanding balance if migrating an existing customer.'}
             </Text>
 
             <View style={styles.twoColumnGrid}>
@@ -625,7 +642,7 @@ export function CustomerFormScreen({
                 <Text
                   style={[styles.inputLabel, { color: m3Colors.onSurface }]}
                 >
-                  Jars Held by Customer
+                  {t('customer.initialBottles')}
                 </Text>
                 <View style={styles.iconInputWrapper}>
                   <TextInput
@@ -650,7 +667,7 @@ export function CustomerFormScreen({
                 <Text
                   style={[styles.inputLabel, { color: m3Colors.onSurface }]}
                 >
-                  Outstanding Due (₹)
+                  {t('customer.initialDue')}
                 </Text>
                 <View
                   style={[
@@ -698,7 +715,7 @@ export function CustomerFormScreen({
               <Text
                 style={[styles.inputLabel, { color: m3Colors.onSurface }]}
               >
-                Security Deposit Paid (₹)
+                {t('customer.depositAmount')}
               </Text>
               <View
                 style={[
@@ -772,7 +789,7 @@ export function CustomerFormScreen({
                     { color: m3Colors.onPrimary },
                   ]}
                 >
-                  {isCreate ? "Save Customer" : "Update Customer"}
+                  {isCreate ? t('customer.addCustomer') : t('common.save')}
                 </Text>
               </>
             )}

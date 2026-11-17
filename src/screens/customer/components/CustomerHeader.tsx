@@ -1,4 +1,5 @@
 import { useM3Colors } from "@/theme";
+import { useTranslation } from "@/i18n";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import React from "react";
@@ -11,6 +12,7 @@ export interface CustomerHeaderProps {
 
 export function CustomerHeader({ customerId, onBack }: CustomerHeaderProps) {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
 
   const handleBack = () => {
     if (onBack) {
@@ -50,7 +52,7 @@ export function CustomerHeader({ customerId, onBack }: CustomerHeaderProps) {
       </TouchableOpacity>
 
       <Text style={[styles.headerTitle, { color: m3Colors.onSurface }]}>
-        Customer Details
+        {t('customer.customerDetails')}
       </Text>
 
       {customerId ? (
@@ -73,7 +75,7 @@ export function CustomerHeader({ customerId, onBack }: CustomerHeaderProps) {
               { color: m3Colors.onPrimaryContainer },
             ]}
           >
-            Edit
+            {t('common.edit')}
           </Text>
         </TouchableOpacity>
       ) : (

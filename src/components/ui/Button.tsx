@@ -1,6 +1,6 @@
 import React from 'react';
 import { Host, Button as ExpoButton } from '@expo/ui';
-import { View, StyleProp, ViewStyle, ColorValue } from 'react-native';
+import { View, StyleSheet, StyleProp, ViewStyle, ColorValue } from 'react-native';
 import { useM3Colors } from '@/theme';
 
 export interface ButtonProps {
@@ -10,6 +10,7 @@ export interface ButtonProps {
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   color?: ColorValue;
+  fullWidth?: boolean;
 }
 
 /**
@@ -22,18 +23,27 @@ export function Button({
   disabled,
   style,
   color,
+  fullWidth,
 }: ButtonProps) {
   const m3Colors = useM3Colors();
   const seedColor = color ?? m3Colors.primary;
+  const flatStyle = StyleSheet.flatten(style);
+  const isFullWidth =
+    fullWidth || flatStyle?.width === '100%' || flatStyle?.alignSelf === 'stretch';
 
   return (
-    <View style={style}>
-      <Host matchContents seedColor={seedColor}>
+    <View style={[{ width: isFullWidth ? '100%' : undefined }, style]}>
+      <Host
+        matchContents={isFullWidth ? { vertical: true, horizontal: false } : true}
+        style={isFullWidth ? { width: '100%' } : undefined}
+        seedColor={seedColor}
+      >
         <ExpoButton
           label={label}
           onPress={onPress}
           variant={variant}
           disabled={disabled}
+          style={isFullWidth ? { width: '100%' } : undefined}
         />
       </Host>
     </View>

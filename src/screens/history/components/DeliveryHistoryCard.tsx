@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { DeliveryWithCustomer } from '@/db/schema';
+import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 
 export interface DeliveryHistoryCardProps {
@@ -20,33 +21,47 @@ const isToday = (dateStr: string) => {
   );
 };
 
-const formatTimestamp = (dateStr: string) => {
-  try {
-    const d = new Date(dateStr);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
-};
-
-const formatDateHeader = (dateStr: string) => {
-  try {
-    const d = new Date(dateStr);
-    if (isToday(dateStr)) return 'Today';
-    return d.toLocaleDateString([], {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  } catch {
-    return dateStr;
-  }
-};
-
 export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps) {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
   const hasGiven = item.delivered_jars > 0;
   const hasCollected = item.returned_jars > 0;
+
+  const locale =
+    language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : 'en-IN';
+
+  const formatTimestamp = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleTimeString(locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  const formatDateHeader = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      if (isToday(dateStr)) return t('common.today');
+      return d.toLocaleDateString(locale, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const getPaymentMethodLabel = (method: string) => {
+    if (method === 'cash') return t('delivery.cash');
+    if (method === 'online') return t('delivery.online');
+    if (method === 'credit') return t('delivery.credit');
+    return method;
+  };
 
   return (
     <View
@@ -112,7 +127,7 @@ export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps
               tintColor={m3Colors.primary}
             />
             <Text style={[styles.pillGivenText, { color: m3Colors.primary }]}>
-              +{item.delivered_jars} Full
+              +{item.delivered_jars} {t('delivery.fullJars')}
             </Text>
           </View>
         )}
@@ -137,7 +152,7 @@ export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps
               tintColor="#D97706"
             />
             <Text style={styles.pillCollectedText}>
-              -{item.returned_jars} Empty
+              -{item.returned_jars} {t('delivery.emptyJars')}
             </Text>
           </View>
         )}
@@ -171,10 +186,36 @@ export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps
             ]}
           >
             <Text style={[styles.pillPaidText, { color: m3Colors.tertiary }]}>
-              Paid: ₹{item.payment_received}
+              {t('home.payment')}: ₹{item.payment_received}
             </Text>
           </View>
         )}
+
+        {item.payment_method ? (
+          <View
+            style={[
+              styles.pill,
+              {
+                backgroundColor: m3Colors.surfaceContainerLow,
+                borderColor: m3Colors.outlineVariant,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.pillMethodText,
+                {
+                  color:
+                    item.payment_method === 'credit'
+                      ? m3Colors.error
+                      : m3Colors.onSurfaceVariant,
+                },
+              ]}
+            >
+              {getPaymentMethodLabel(item.payment_method)}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {item.notes ? (
@@ -253,6 +294,10 @@ const styles = StyleSheet.create({
   pillPaidText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  pillMethodText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   notesText: {
     fontSize: 11,

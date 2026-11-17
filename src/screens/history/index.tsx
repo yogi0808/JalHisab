@@ -19,6 +19,7 @@ import {
 import { DeliveryWithCustomer } from '@/db/schema';
 import { AlertDialog, LoadingIndicator } from '@/components/ui';
 import { useAlertDialog } from '@/hooks/useAlertDialog';
+import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 import DeliveryHistoryCard from './components/DeliveryHistoryCard';
 
@@ -28,6 +29,7 @@ const PAGE_SIZE = 20;
 
 export function HistoryScreen() {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
   const { showAlert, alertProps } = useAlertDialog();
 
   const [deliveries, setDeliveries] = useState<DeliveryWithCustomer[]>([]);
@@ -139,10 +141,10 @@ export function HistoryScreen() {
 
   const handleDeleteDelivery = (item: DeliveryWithCustomer) => {
     showAlert({
-      title: 'Delete History Entry',
-      message: `Delete entry for ${item.customer_name}? This will adjust their jar and ledger balance.`,
-      confirmText: 'Delete',
-      dismissText: 'Cancel',
+      title: t('history.deleteDeliveryTitle'),
+      message: `${t('history.deleteDeliveryMsg')} (${item.customer_name})`,
+      confirmText: t('common.delete'),
+      dismissText: t('common.cancel'),
       isDestructive: true,
       onConfirm: async () => {
         try {
@@ -151,9 +153,9 @@ export function HistoryScreen() {
         } catch (err) {
           console.error('Failed to delete delivery:', err);
           showAlert({
-            title: 'Error',
-            message: 'Could not delete entry.',
-            confirmText: 'OK',
+            title: t('common.error'),
+            message: t('alerts.error'),
+            confirmText: t('common.ok'),
           });
         }
       },
@@ -167,9 +169,9 @@ export function HistoryScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerTitleContainer}>
           <Text style={[styles.headerTitle, { color: m3Colors.onSurface }]}>
-            Delivery History
+            {t('history.title')}
           </Text>
           <Text
             style={[
@@ -177,7 +179,7 @@ export function HistoryScreen() {
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            {totalCount} {totalCount === 1 ? 'entry' : 'entries'} logged
+            {totalCount} • {filter === 'today' ? t('history.filterToday') : t('history.allDeliveries')}
           </Text>
         </View>
 
@@ -210,7 +212,7 @@ export function HistoryScreen() {
                 filter === 'all' && styles.segmentTextActive,
               ]}
             >
-              All
+              {t('history.filterAll')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -235,7 +237,7 @@ export function HistoryScreen() {
                 filter === 'today' && styles.segmentTextActive,
               ]}
             >
-              Today
+              {t('history.filterToday')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -264,8 +266,9 @@ export function HistoryScreen() {
             />
             <Text
               style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
+              numberOfLines={1}
             >
-              Delivered
+              {t('history.totalDelivered')}
             </Text>
           </View>
           <Text style={[styles.metricValue, { color: m3Colors.primary }]}>
@@ -273,8 +276,9 @@ export function HistoryScreen() {
           </Text>
           <Text
             style={[styles.metricCaption, { color: m3Colors.onSurfaceVariant }]}
+            numberOfLines={1}
           >
-            Full Jars
+            {t('delivery.fullJars')}
           </Text>
         </View>
 
@@ -299,8 +303,9 @@ export function HistoryScreen() {
             />
             <Text
               style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
+              numberOfLines={1}
             >
-              Returned
+              {t('history.emptyReturned')}
             </Text>
           </View>
           <Text style={[styles.metricValue, { color: '#D97706' }]}>
@@ -308,8 +313,9 @@ export function HistoryScreen() {
           </Text>
           <Text
             style={[styles.metricCaption, { color: m3Colors.onSurfaceVariant }]}
+            numberOfLines={1}
           >
-            Empty Jars
+            {t('delivery.emptyJars')}
           </Text>
         </View>
 
@@ -334,8 +340,9 @@ export function HistoryScreen() {
             />
             <Text
               style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
+              numberOfLines={1}
             >
-              Collected
+              {t('history.cashCollected')}
             </Text>
           </View>
           <Text style={[styles.metricValue, { color: m3Colors.tertiary }]}>
@@ -343,8 +350,9 @@ export function HistoryScreen() {
           </Text>
           <Text
             style={[styles.metricCaption, { color: m3Colors.onSurfaceVariant }]}
+            numberOfLines={1}
           >
-            Payments
+            {t('home.payment')}
           </Text>
         </View>
       </View>
@@ -355,7 +363,7 @@ export function HistoryScreen() {
           <Text
             style={[styles.loadingText, { color: m3Colors.onSurfaceVariant }]}
           >
-            Loading history...
+            {t('common.loading')}
           </Text>
         </View>
       ) : (
@@ -387,7 +395,7 @@ export function HistoryScreen() {
                     { color: m3Colors.onSurfaceVariant },
                   ]}
                 >
-                  Loading more records...
+                  {t('common.loading')}
                 </Text>
               </View>
             ) : !hasMore && deliveries.length >= PAGE_SIZE ? (
@@ -398,7 +406,7 @@ export function HistoryScreen() {
                     { color: m3Colors.onSurfaceVariant },
                   ]}
                 >
-                  All {totalCount} records loaded
+                  {totalCount} • {t('history.allDeliveries')}
                 </Text>
               </View>
             ) : undefined
@@ -422,9 +430,7 @@ export function HistoryScreen() {
                 />
               </View>
               <Text style={[styles.emptyTitle, { color: m3Colors.onSurface }]}>
-                {filter === 'today'
-                  ? 'No deliveries today'
-                  : 'No history records yet'}
+                {t('history.noRecords')}
               </Text>
               <Text
                 style={[
@@ -432,9 +438,7 @@ export function HistoryScreen() {
                   { color: m3Colors.onSurfaceVariant },
                 ]}
               >
-                {filter === 'today'
-                  ? 'Deliveries logged today will appear here automatically.'
-                  : 'Deliveries and empty jar returns made from the Home page will appear here automatically.'}
+                {t('history.noRecordsDesc')}
               </Text>
             </View>
           }
@@ -458,6 +462,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
+  },
+  headerTitleContainer: {
+    flex: 1,
+    marginRight: 8,
   },
   headerTitle: {
     fontSize: 24,

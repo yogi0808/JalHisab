@@ -1,5 +1,6 @@
 import { Customer } from "@/db/schema";
 import { useM3Colors } from "@/theme";
+import { useTranslation } from "@/i18n";
 import { SymbolView } from "expo-symbols";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -10,6 +11,7 @@ export interface BalanceCardProps {
 
 export function BalanceCard({ customer }: BalanceCardProps) {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
 
   return (
     <View style={styles.container}>
@@ -32,7 +34,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Refill Price
+              {t('delivery.refill')}
             </Text>
             <View
               style={[
@@ -54,7 +56,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            per 20L refill
+            {language === 'hi' ? 'प्रति 20L रिफिल' : language === 'gu' ? 'પ્રતિ 20L રીફિલ' : 'per 20L refill'}
           </Text>
         </View>
 
@@ -75,7 +77,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Deposit / New
+              {t('delivery.deposit')}
             </Text>
             <View
               style={[
@@ -97,7 +99,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            container rate
+            {language === 'hi' ? 'कंटेनर दर' : language === 'gu' ? 'કન્ટેનર દર' : 'container rate'}
           </Text>
         </View>
 
@@ -124,7 +126,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Jars Held
+              {t('customer.bottleBalance')}
             </Text>
             <SymbolView
               name={{
@@ -145,7 +147,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            canisters with customer
+            {language === 'hi' ? 'ग्राहक के पास जार' : language === 'gu' ? 'ગ્રાહક પાસે જાર' : 'canisters with customer'}
           </Text>
         </View>
 
@@ -172,7 +174,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Due Balance
+              {t('customer.outstandingDue')}
             </Text>
             <Text
               style={[
@@ -208,8 +210,8 @@ export function BalanceCard({ customer }: BalanceCardProps) {
             ]}
           >
             {customer.outstanding_balance > 0
-              ? "payment pending"
-              : "all settled"}
+              ? (language === 'hi' ? 'भुगतान बाकी' : language === 'gu' ? 'ચુકવણી બાકી' : 'payment pending')
+              : (language === 'hi' ? 'सब चुकता' : language === 'gu' ? 'બધું ચૂકતે' : 'all settled')}
           </Text>
         </View>
       </View>
@@ -227,7 +229,7 @@ export function BalanceCard({ customer }: BalanceCardProps) {
         <View style={styles.depositRow}>
           <View>
             <Text style={[styles.depositTitle, { color: m3Colors.onSurface }]}>
-              Security Deposit Balance
+              {t('customer.depositAmount')}
             </Text>
             <Text
               style={[
@@ -235,7 +237,11 @@ export function BalanceCard({ customer }: BalanceCardProps) {
                 { color: m3Colors.onSurfaceVariant },
               ]}
             >
-              Refundable container deposit held
+              {language === 'hi'
+                ? 'वापसी योग्य सुरक्षा जमा राशि'
+                : language === 'gu'
+                ? 'પરત મળવાપાત્ર ડિપોઝિટ'
+                : 'Refundable container deposit held'}
             </Text>
           </View>
           <Text style={[styles.depositValue, { color: m3Colors.primary }]}>

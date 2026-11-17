@@ -1,6 +1,7 @@
 import { Switch } from "@/components/ui";
 import { Customer } from "@/db/schema";
 import { useM3Colors } from "@/theme";
+import { useTranslation } from "@/i18n";
 import { SymbolView } from "expo-symbols";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -16,6 +17,7 @@ export function CustomerProfileCard({
   onStatusChange,
 }: CustomerProfileCardProps) {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
   const isActive = customer.status === "active";
 
   return (
@@ -60,7 +62,7 @@ export function CustomerProfileCard({
                 : { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            {isActive ? "ACTIVE" : "INACTIVE"}
+            {isActive ? t('common.active').toUpperCase() : t('common.inactive').toUpperCase()}
           </Text>
         </View>
       </View>
@@ -98,7 +100,7 @@ export function CustomerProfileCard({
           <Text
             style={[styles.statusSwitchTitle, { color: m3Colors.onSurface }]}
           >
-            {isActive ? "Customer Active" : "Customer Inactive"}
+            {isActive ? `${t('common.status')}: ${t('common.active')}` : `${t('common.status')}: ${t('common.inactive')}`}
           </Text>
           <Text
             style={[
@@ -106,9 +108,11 @@ export function CustomerProfileCard({
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            {isActive
-              ? "Receiving scheduled deliveries"
-              : "Deliveries paused"}
+            {language === 'hi'
+              ? (isActive ? 'नियमित डिलीवरी चालू है' : 'डिलीवरी रोक दी गई है')
+              : language === 'gu'
+              ? (isActive ? 'નિયમિત ડિલિવરી ચાલુ છે' : 'ડિલિવરી સ્થગિત છે')
+              : (isActive ? 'Receiving scheduled deliveries' : 'Deliveries paused')}
           </Text>
         </View>
         <Switch
@@ -120,7 +124,13 @@ export function CustomerProfileCard({
       </View>
 
       {/* Large Call & WhatsApp Buttons */}
-      <QuickActions phone={customer.phone} name={customer.name} />
+      <QuickActions
+        phone={customer.phone}
+        name={customer.name}
+        bottleBalance={customer.bottle_balance}
+        outstandingBalance={customer.outstanding_balance}
+        customerId={customer.id}
+      />
     </View>
   );
 }

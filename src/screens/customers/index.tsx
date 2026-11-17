@@ -15,12 +15,14 @@ import { getCustomers } from '@/services';
 import { Customer } from '@/db/schema';
 import { SearchBar, LoadingIndicator } from '@/components/ui';
 import { useM3Colors } from '@/theme';
+import { useTranslation } from '@/i18n';
 import CustomerListItem from './components/CustomerListItem';
 
 type FilterType = 'all' | 'active' | 'inactive' | 'has_bottles' | 'has_due';
 
 export function CustomersScreen() {
   const m3Colors = useM3Colors();
+  const { t } = useTranslation();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,9 +81,11 @@ export function CustomersScreen() {
     >
       <View style={styles.header}>
         <View>
-          <Text style={[styles.headerTitle, { color: m3Colors.onSurface }]}>Customers</Text>
+          <Text style={[styles.headerTitle, { color: m3Colors.onSurface }]}>{t('customer.title')}</Text>
           <Text style={[styles.headerSubtitle, { color: m3Colors.onSurfaceVariant }]}>
-            {filteredCustomers.length} {filteredCustomers.length === 1 ? 'customer' : 'customers'}
+            {filteredCustomers.length === 1
+              ? t('customer.customerCountSingle')
+              : t('customer.customersCount', { count: filteredCustomers.length })}
           </Text>
         </View>
 
@@ -102,14 +106,14 @@ export function CustomersScreen() {
             size={16}
             tintColor={m3Colors.onPrimary}
           />
-          <Text style={[styles.addButtonText, { color: m3Colors.onPrimary }]}>Add</Text>
+          <Text style={[styles.addButtonText, { color: m3Colors.onPrimary }]}>{t('common.add')}</Text>
         </TouchableOpacity>
       </View>
 
       {/* Search Bar */}
       <SearchBar
         value={searchQuery}
-        placeholder="Search name, phone, address..."
+        placeholder={t('customer.searchPlaceholder')}
         onChangeText={setSearchQuery}
         style={styles.searchBar}
       />
@@ -123,11 +127,11 @@ export function CustomersScreen() {
         >
           {(
             [
-              { key: 'all', label: 'All' },
-              { key: 'active', label: 'Active' },
-              { key: 'inactive', label: 'Inactive' },
-              { key: 'has_bottles', label: 'Has Jars' },
-              { key: 'has_due', label: 'Has Due' },
+              { key: 'all', label: t('customer.filterAll') },
+              { key: 'active', label: t('customer.filterActive') },
+              { key: 'inactive', label: t('customer.filterInactive') },
+              { key: 'has_bottles', label: t('customer.filterHasBottles') },
+              { key: 'has_due', label: t('customer.filterHasDue') },
             ] as { key: FilterType; label: string }[]
           ).map((tab) => {
             const isSelected = activeFilter === tab.key;
@@ -165,7 +169,7 @@ export function CustomersScreen() {
         <View style={styles.loadingContainer}>
           <LoadingIndicator color={m3Colors.primary} size={36} />
           <Text style={[styles.loadingText, { color: m3Colors.onSurfaceVariant }]}>
-            Loading customers...
+            {t('common.loading')}
           </Text>
         </View>
       ) : (
@@ -198,12 +202,12 @@ export function CustomersScreen() {
                 />
               </View>
               <Text style={[styles.emptyTitle, { color: m3Colors.onSurface }]}>
-                No Customers Found
+                {t('customer.noCustomers')}
               </Text>
               <Text style={[styles.emptyDescription, { color: m3Colors.onSurfaceVariant }]}>
                 {searchQuery || activeFilter !== 'all'
-                  ? 'No customers match your search or filter criteria.'
-                  : 'Get started by creating your first water delivery customer.'}
+                  ? t('customer.noSearchResults')
+                  : t('customer.noCustomersDesc')}
               </Text>
               <TouchableOpacity
                 style={[
@@ -219,7 +223,7 @@ export function CustomersScreen() {
                   tintColor={m3Colors.onPrimary}
                 />
                 <Text style={[styles.emptyAddButtonText, { color: m3Colors.onPrimary }]}>
-                  Add New Customer
+                  {t('customer.addCustomer')}
                 </Text>
               </TouchableOpacity>
             </View>

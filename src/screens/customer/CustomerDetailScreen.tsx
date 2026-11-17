@@ -9,6 +9,7 @@ import {
   updateCustomer,
 } from "@/services";
 import { useM3Colors } from "@/theme";
+import { useTranslation } from "@/i18n";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -40,6 +41,7 @@ export function CustomerDetailScreen({
   customerId: propCustomerId,
 }: CustomerDetailScreenProps = {}) {
   const m3Colors = useM3Colors();
+  const { t, language } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId =
     propCustomerId !== undefined
@@ -178,38 +180,54 @@ export function CustomerDetailScreen({
         prev ? { ...prev, status: customer.status } : null,
       );
       showAlert({
-        title: "Error",
-        message: "Could not update customer status.",
-        confirmText: "OK",
-        dismissText: "Close",
+        title: t('common.error'),
+        message:
+          language === 'hi'
+            ? 'ग्राहक स्थिति अपडेट नहीं की जा सकी।'
+            : language === 'gu'
+            ? 'ગ્રાહકની સ્થિતિ અપડેટ કરી શકાઈ નથી.'
+            : 'Could not update customer status.',
+        confirmText: t('common.ok'),
+        dismissText: t('common.close'),
       });
     }
   };
 
   const handleDelete = () => {
     showAlert({
-      title: "Delete Customer",
-      message: `Are you sure you want to delete ${customer?.name}? This will also delete their delivery history.`,
-      confirmText: "Delete",
-      dismissText: "Cancel",
+      title: t('customer.deleteCustomerTitle'),
+      message:
+        language === 'hi'
+          ? `क्या आप ${customer?.name} को हटाना चाहते हैं? उनका पूरा डिलीवरी रिकॉर्ड भी हटा दिया जाएगा।`
+          : language === 'gu'
+          ? `શું તમે ${customer?.name} ને કાઢી નાખવા માંગો છો? તેમનો સંપૂર્ણ ડિલિવરી ઇતિહાસ પણ કાઢી નાખવામાં આવશે.`
+          : t('customer.deleteCustomerMsg'),
+      confirmText: t('common.delete'),
+      dismissText: t('common.cancel'),
       isDestructive: true,
       onConfirm: async () => {
         try {
           await deleteCustomer(customerId);
           showAlert({
-            title: "Deleted",
-            message: "Customer removed successfully.",
-            confirmText: "OK",
-            dismissText: "Close",
+            title: t('customer.customerDeleted'),
+            message: t('customer.customerDeletedMsg'),
+            confirmText: t('common.ok'),
+            dismissText: t('common.close'),
             onConfirm: () => router.back(),
             onDismiss: () => router.back(),
           });
         } catch (err: any) {
           showAlert({
-            title: "Error",
-            message: err.message || "Could not delete customer.",
-            confirmText: "OK",
-            dismissText: "Close",
+            title: t('common.error'),
+            message:
+              err.message ||
+              (language === 'hi'
+                ? 'ग्राहक को हटाया नहीं जा सका।'
+                : language === 'gu'
+                ? 'ગ્રાહક કાઢી શકાયો નથી.'
+                : 'Could not delete customer.'),
+            confirmText: t('common.ok'),
+            dismissText: t('common.close'),
           });
         }
       },
@@ -227,7 +245,7 @@ export function CustomerDetailScreen({
           <Text
             style={[styles.loadingText, { color: m3Colors.onSurfaceVariant }]}
           >
-            Loading customer profile...
+            {t('common.loading')}
           </Text>
         </View>
       </SafeAreaView>
@@ -242,10 +260,10 @@ export function CustomerDetailScreen({
       >
         <View style={styles.centerContainer}>
           <Text style={[styles.errorTitle, { color: m3Colors.onSurface }]}>
-            Customer Not Found
+            {t('customer.noCustomers')}
           </Text>
           <Button
-            label="Go Back"
+            label={t('common.back')}
             onPress={() => router.back()}
             style={{ marginTop: 12 }}
           />
@@ -309,7 +327,7 @@ export function CustomerDetailScreen({
               tintColor={m3Colors.error}
             />
             <Text style={[styles.deleteButtonText, { color: m3Colors.error }]}>
-              Delete Customer
+              {t('customer.deleteCustomerTitle')}
             </Text>
           </TouchableOpacity>
         </View>

@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { initDatabase } from "@/db";
 import { useM3Colors } from "@/theme";
+import { LanguageProvider } from "@/i18n";
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -22,7 +23,7 @@ export default function RootLayout() {
   }, [m3Colors.background]);
 
   return (
-    <>
+    <LanguageProvider>
       <StatusBar style={isDark ? "light" : "dark"} animated />
       <Stack
         screenOptions={{
@@ -53,6 +54,6 @@ export default function RootLayout() {
           }}
         />
       </Stack>
-    </>
+    </LanguageProvider>
   );
 }
