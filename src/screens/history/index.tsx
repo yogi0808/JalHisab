@@ -271,7 +271,12 @@ export function HistoryScreen() {
               {t('history.totalDelivered')}
             </Text>
           </View>
-          <Text style={[styles.metricValue, { color: m3Colors.primary }]}>
+          <Text
+            style={[styles.metricValue, { color: m3Colors.primary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             +{summaryMetrics.delivered}
           </Text>
           <Text
@@ -308,7 +313,12 @@ export function HistoryScreen() {
               {t('history.emptyReturned')}
             </Text>
           </View>
-          <Text style={[styles.metricValue, { color: '#D97706' }]}>
+          <Text
+            style={[styles.metricValue, { color: '#D97706' }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             -{summaryMetrics.returned}
           </Text>
           <Text
@@ -345,7 +355,12 @@ export function HistoryScreen() {
               {t('history.cashCollected')}
             </Text>
           </View>
-          <Text style={[styles.metricValue, { color: m3Colors.tertiary }]}>
+          <Text
+            style={[styles.metricValue, { color: m3Colors.tertiary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             ₹{summaryMetrics.collected}
           </Text>
           <Text
@@ -510,6 +525,7 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     flex: 1,
+    minWidth: 0,
     borderRadius: 12,
     borderWidth: 1,
     padding: 10,
@@ -526,6 +542,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   metricLabel: {
+    flex: 1,
     fontSize: 11,
     fontWeight: '600',
   },

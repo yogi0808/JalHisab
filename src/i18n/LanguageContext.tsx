@@ -100,6 +100,12 @@ function interpolate(
       if (paramKey in params) {
         return String(params[paramKey]);
       }
+      if (paramKey === 'date') {
+        const now = new Date();
+        const day = String(now.getDate()).padStart(2, '0');
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${day} ${months[now.getMonth()]} ${now.getFullYear()}`;
+      }
       return match;
     }
   );

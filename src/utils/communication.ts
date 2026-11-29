@@ -31,12 +31,24 @@ async function getStoredLanguage(): Promise<LanguageCode> {
   return 'en';
 }
 
+function getFormattedCurrentDate(): string {
+  const now = new Date();
+  const day = String(now.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[now.getMonth()];
+  const year = now.getFullYear();
+  return `${day} ${month} ${year}`;
+}
+
 function interpolate(template: string, params?: Record<string, string | number>): string {
   if (!params) return template;
   let result = template;
   for (const [key, val] of Object.entries(params)) {
     result = result.replace(new RegExp(`\\{${key}\\}`, 'g'), String(val));
     result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), String(val));
+  }
+  if (!('date' in params) && result.includes('{date}')) {
+    result = result.replace(/\{date\}/g, getFormattedCurrentDate());
   }
   return result;
 }
@@ -174,12 +186,15 @@ export async function sendWhatsAppBill(
   }
 
   const cleaned = cleanPhoneNumber(phone);
+  const defaultCustomer =
+    fallbackLang === 'hi' ? 'ग्राहक' : fallbackLang === 'gu' ? 'ગ્રાહક' : 'Customer';
   const text = resolveText(
     'billSummary',
     {
-      customerName: customerName || 'Customer',
-      bottles: bottleBalance,
-      due: outstandingDue,
+      customerName: customerName || defaultCustomer,
+      bottles: bottleBalance ?? 0,
+      due: Number(outstandingDue || 0).toLocaleString('en-IN'),
+      date: getFormattedCurrentDate(),
     },
     options,
     fallbackLang
@@ -221,11 +236,14 @@ export async function sendWhatsAppReminder(
   }
 
   const cleaned = cleanPhoneNumber(phone);
+  const defaultCustomer =
+    fallbackLang === 'hi' ? 'ग्राहक' : fallbackLang === 'gu' ? 'ગ્રાહક' : 'Customer';
   const text = resolveText(
     'reminder',
     {
-      customerName: customerName || 'Customer',
-      amount,
+      customerName: customerName || defaultCustomer,
+      amount: Number(amount || 0).toLocaleString('en-IN'),
+      date: getFormattedCurrentDate(),
     },
     options,
     fallbackLang
