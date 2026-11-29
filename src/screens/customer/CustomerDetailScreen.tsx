@@ -64,10 +64,11 @@ export function CustomerDetailScreen({
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const isFetchingMore = useRef(false);
+  const hasLoadedOnce = useRef(false);
 
   const { showAlert, alertProps } = useAlertDialog();
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (isRefresh = false) => {
     if (!rawId) {
       return;
     }
@@ -79,7 +80,9 @@ export function CustomerDetailScreen({
     }
 
     try {
-      setLoading(true);
+      if (!isRefresh && !hasLoadedOnce.current) {
+        setLoading(true);
+      }
       const [cust, delivs, count] = await Promise.all([
         getCustomerById(customerId),
         getDeliveries({ customerId, limit: PAGE_SIZE, offset: 0 }).catch(
@@ -87,6 +90,7 @@ export function CustomerDetailScreen({
         ),
         getDeliveryCount({ customerId }).catch(() => 0),
       ]);
+      hasLoadedOnce.current = true;
       setCustomer(cust);
       setDeliveries(delivs || []);
       setTotalRecords(count);
@@ -165,7 +169,7 @@ export function CustomerDetailScreen({
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    loadData();
+    loadData(true);
   }, [loadData]);
 
   const handleSetStatus = async (newStatus: "active" | "inactive") => {

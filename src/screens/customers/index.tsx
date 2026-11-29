@@ -179,6 +179,8 @@ export function CustomersScreen() {
           renderItem={({ item }) => <CustomerListItem customer={item} />}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

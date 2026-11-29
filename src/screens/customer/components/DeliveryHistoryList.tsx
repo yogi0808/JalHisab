@@ -4,7 +4,7 @@ import { useM3Colors } from "@/theme";
 import { useTranslation } from "@/i18n";
 import { SymbolView } from "expo-symbols";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export interface DeliveryHistoryListProps {
   deliveries: DeliveryWithCustomer[];
@@ -72,90 +72,161 @@ export function DeliveryHistoryList({
         </View>
       ) : (
         <>
-          {deliveries.map((deliv) => {
-            const methodLabel =
-              deliv.payment_method === 'cash'
-                ? t('delivery.cash')
-                : deliv.payment_method === 'online'
-                ? t('delivery.online')
-                : deliv.payment_method === 'credit'
-                ? t('delivery.credit')
-                : deliv.payment_method;
-
-            return (
+          <FlatList
+            data={deliveries}
+            keyExtractor={(deliv) => deliv.id.toString()}
+            scrollEnabled={false}
+            ItemSeparatorComponent={() => (
               <View
-                key={deliv.id}
                 style={[
-                  styles.ledgerItem,
-                  { borderBottomColor: m3Colors.outlineVariant },
+                  styles.itemDivider,
+                  { backgroundColor: m3Colors.outlineVariant },
                 ]}
-              >
-                <View style={styles.ledgerItemLeft}>
-                  <Text
-                    style={[styles.ledgerDate, { color: m3Colors.onSurface }]}
-                  >
-                    {new Date(deliv.date).toLocaleDateString(
-                      language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : undefined,
-                      {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      }
-                    )}
-                  </Text>
-                  <View style={styles.ledgerCanStats}>
-                    <Text
-                      style={[
-                        styles.ledgerDelivered,
-                        { color: m3Colors.tertiary },
-                      ]}
-                    >
-                      {language === 'hi'
-                        ? `+${deliv.delivered_jars} भरा`
-                        : language === 'gu'
-                        ? `+${deliv.delivered_jars} ભરેલ`
-                        : `+${deliv.delivered_jars} Full`}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.ledgerReturned,
-                        { color: m3Colors.onSurfaceVariant },
-                      ]}
-                    >
-                      {language === 'hi'
-                        ? `-${deliv.returned_jars} खाली`
-                        : language === 'gu'
-                        ? `-${deliv.returned_jars} ખાલી`
-                        : `-${deliv.returned_jars} Empty`}
-                    </Text>
-                  </View>
-                </View>
+              />
+            )}
+            renderItem={({ item: deliv }) => {
+              const isCorrection =
+                deliv.delivered_jars < 0 || deliv.returned_jars < 0;
+              const isCollectedOnly =
+                deliv.delivered_jars === 0 &&
+                deliv.returned_jars > 0 &&
+                deliv.amount === 0 &&
+                deliv.payment_received === 0;
+              const hideAmountAndMethod = isCorrection || isCollectedOnly;
 
-                <View style={styles.ledgerItemRight}>
-                  <Text
-                    style={[
-                      styles.ledgerAmount,
-                      { color: m3Colors.onSurface },
-                    ]}
-                  >
-                    ₹{deliv.amount}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.ledgerPaid,
-                      { color: m3Colors.onSurfaceVariant },
-                    ]}
-                  >
-                    {language === 'hi'
-                      ? `भुगतान: ₹${deliv.payment_received} (${methodLabel})`
-                      : language === 'gu'
-                      ? `ચૂકવેલ: ₹${deliv.payment_received} (${methodLabel})`
-                      : `Paid: ₹${deliv.payment_received} (${methodLabel})`}
-                  </Text>
+              const methodLabel =
+                deliv.payment_method === 'cash'
+                  ? t('delivery.cash')
+                  : deliv.payment_method === 'online'
+                  ? t('delivery.online')
+                  : deliv.payment_method === 'credit'
+                  ? t('delivery.credit')
+                  : deliv.payment_method;
+
+              const deliveredCountText =
+                deliv.delivered_jars > 0
+                  ? `+${deliv.delivered_jars}`
+                  : `${deliv.delivered_jars}`;
+              const returnedCountText =
+                deliv.returned_jars > 0
+                  ? `-${deliv.returned_jars}`
+                  : `${deliv.returned_jars}`;
+
+              return (
+                <View style={styles.ledgerItem}>
+                  <View style={styles.ledgerItemLeft}>
+                    <View style={styles.ledgerDateRow}>
+                      <Text
+                        style={[styles.ledgerDate, { color: m3Colors.onSurface }]}
+                      >
+                        {new Date(deliv.date).toLocaleDateString(
+                          language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : undefined,
+                          {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          }
+                        )}
+                      </Text>
+                      {isCorrection && (
+                        <View
+                          style={[
+                            styles.correctionBadge,
+                            { backgroundColor: m3Colors.secondaryContainer },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.correctionBadgeText,
+                              { color: m3Colors.onSecondaryContainer },
+                            ]}
+                          >
+                            {t('history.correction')}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.ledgerCanStats}>
+                      <Text
+                        style={[
+                          styles.ledgerDelivered,
+                          {
+                            color:
+                              deliv.delivered_jars < 0
+                                ? m3Colors.error
+                                : m3Colors.tertiary,
+                          },
+                        ]}
+                      >
+                        {language === 'hi'
+                          ? `${deliveredCountText} भरा`
+                          : language === 'gu'
+                          ? `${deliveredCountText} ભરેલ`
+                          : `${deliveredCountText} Full`}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.ledgerReturned,
+                          {
+                            color:
+                              deliv.returned_jars < 0
+                                ? m3Colors.error
+                                : m3Colors.onSurfaceVariant,
+                          },
+                        ]}
+                      >
+                        {language === 'hi'
+                          ? `${returnedCountText} खाली`
+                          : language === 'gu'
+                          ? `${returnedCountText} ખાલી`
+                          : `${returnedCountText} Empty`}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {(!hideAmountAndMethod || deliv.balance_after !== undefined) && (
+                    <View style={styles.ledgerItemRight}>
+                      {!hideAmountAndMethod && (
+                        <>
+                          <Text
+                            style={[
+                              styles.ledgerAmount,
+                              { color: m3Colors.onSurface },
+                            ]}
+                          >
+                            ₹{deliv.amount}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.ledgerPaid,
+                              { color: m3Colors.onSurfaceVariant },
+                            ]}
+                          >
+                            {methodLabel}
+                          </Text>
+                        </>
+                      )}
+                      {deliv.balance_after !== undefined && (
+                        <Text
+                          style={[
+                            styles.ledgerBalanceAfter,
+                            {
+                              color:
+                                deliv.balance_after > 0
+                                  ? m3Colors.error
+                                  : m3Colors.onSurfaceVariant,
+                            },
+                          ]}
+                        >
+                          {`${t('history.balanceLabel')}: ₹${deliv.balance_after}`}
+                        </Text>
+                      )}
+                    </View>
+                  )}
                 </View>
-              </View>
-            );
-          })}
+              );
+            }}
+          />
 
           {loadingMore && (
             <View style={styles.ledgerLoaderRow}>
@@ -261,10 +332,26 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingVertical: 10,
-    borderBottomWidth: 1,
+  },
+  itemDivider: {
+    height: 1,
   },
   ledgerItemLeft: {
     gap: 4,
+  },
+  ledgerDateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  correctionBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  correctionBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
   },
   ledgerDate: {
     fontSize: 13,
@@ -292,6 +379,10 @@ const styles = StyleSheet.create({
   },
   ledgerPaid: {
     fontSize: 11,
+  },
+  ledgerBalanceAfter: {
+    fontSize: 11,
+    fontWeight: "600",
   },
   ledgerLoaderRow: {
     flexDirection: "row",

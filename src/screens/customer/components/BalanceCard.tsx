@@ -60,49 +60,6 @@ export function BalanceCard({ customer }: BalanceCardProps) {
           </Text>
         </View>
 
-        {/* Jar 2 / Deposit Price */}
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: m3Colors.surfaceContainerLowest,
-              borderColor: m3Colors.outlineVariant,
-            },
-          ]}
-        >
-          <View style={styles.metricCardHeader}>
-            <Text
-              style={[
-                styles.metricCardLabel,
-                { color: m3Colors.onSurfaceVariant },
-              ]}
-            >
-              {t('delivery.deposit')}
-            </Text>
-            <View
-              style={[
-                styles.metricIconPill,
-                { backgroundColor: m3Colors.surfaceContainerHigh },
-              ]}
-            >
-              <Text style={[styles.metricRupee, { color: m3Colors.primary }]}>
-                ₹
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.metricCardValue, { color: m3Colors.onSurface }]}>
-            ₹{customer.jar_price_2}
-          </Text>
-          <Text
-            style={[
-              styles.metricCardCaption,
-              { color: m3Colors.onSurfaceVariant },
-            ]}
-          >
-            {language === 'hi' ? 'कंटेनर दर' : language === 'gu' ? 'કન્ટેનર દર' : 'container rate'}
-          </Text>
-        </View>
-
         {/* Current Bottles Balance */}
         <View
           style={[

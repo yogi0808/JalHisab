@@ -8,7 +8,6 @@ import { useM3Colors } from '@/theme';
 
 export interface DeliveryHistoryCardProps {
   item: DeliveryWithCustomer;
-  onDelete: (item: DeliveryWithCustomer) => void;
 }
 
 const isToday = (dateStr: string) => {
@@ -21,11 +20,30 @@ const isToday = (dateStr: string) => {
   );
 };
 
-export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps) {
+const getInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
+export function DeliveryHistoryCard({ item }: DeliveryHistoryCardProps) {
   const m3Colors = useM3Colors();
   const { t, language } = useTranslation();
-  const hasGiven = item.delivered_jars > 0;
-  const hasCollected = item.returned_jars > 0;
+
+  const isCorrection = item.delivered_jars < 0 || item.returned_jars < 0;
+  const isCollectedOnly =
+    !isCorrection &&
+    item.delivered_jars === 0 &&
+    item.returned_jars > 0 &&
+    item.amount === 0 &&
+    item.payment_received === 0;
+
+  const hasGiven = item.delivered_jars !== 0;
+  const hasCollected = item.returned_jars !== 0;
+  const displayAmount = item.amount > 0 ? item.amount : item.payment_received;
+  const isPartialPayment =
+    item.amount > item.payment_received && item.payment_received > 0;
 
   const locale =
     language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : 'en-IN';
@@ -47,9 +65,8 @@ export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps
       const d = new Date(dateStr);
       if (isToday(dateStr)) return t('common.today');
       return d.toLocaleDateString(locale, {
-        month: 'short',
         day: 'numeric',
-        year: 'numeric',
+        month: 'short',
       });
     } catch {
       return dateStr;
@@ -63,8 +80,27 @@ export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps
     return method;
   };
 
+  const isCredit = item.payment_method === 'credit';
+  const isOnline = item.payment_method === 'online';
+
+  const badgeBgColor = isCredit
+    ? m3Colors.errorContainer
+    : isOnline
+      ? m3Colors.primaryContainer
+      : m3Colors.tertiaryContainer;
+
+  const badgeTextColor = isCredit
+    ? m3Colors.onErrorContainer
+    : isOnline
+      ? m3Colors.onPrimaryContainer
+      : m3Colors.onTertiaryContainer;
+
+  const amountColor = isCredit ? m3Colors.error : m3Colors.onSurface;
+
   return (
-    <View
+    <TouchableOpacity
+      activeOpacity={0.72}
+      onPress={() => router.push(`/customer/${item.customer_id}` as any)}
       style={[
         styles.card,
         {
@@ -73,186 +109,177 @@ export function DeliveryHistoryCard({ item, onDelete }: DeliveryHistoryCardProps
         },
       ]}
     >
-      <View style={styles.cardHeader}>
-        <TouchableOpacity
-          style={styles.customerLink}
-          activeOpacity={0.7}
-          onPress={() => router.push(`/customer/${item.customer_id}` as any)}
+      {/* Left: Customer Initials Avatar (Google Pay style) */}
+      <View
+        style={[
+          styles.avatar,
+          { backgroundColor: m3Colors.primaryContainer },
+        ]}
+      >
+        <Text
+          style={[styles.avatarText, { color: m3Colors.onPrimaryContainer }]}
         >
-          <Text
-            style={[styles.customerName, { color: m3Colors.onSurface }]}
-            numberOfLines={1}
-          >
-            {item.customer_name}
-          </Text>
-          <Text
-            style={[styles.timestamp, { color: m3Colors.onSurfaceVariant }]}
-          >
-            {formatDateHeader(item.date)} • {formatTimestamp(item.date)}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.deleteButton}
-          hitSlop={8}
-          onPress={() => onDelete(item)}
-        >
-          <SymbolView
-            name={{ ios: 'trash', android: 'delete', web: 'delete' }}
-            size={15}
-            tintColor={m3Colors.onSurfaceVariant}
-          />
-        </TouchableOpacity>
+          {getInitials(item.customer_name)}
+        </Text>
       </View>
 
-      {/* Jar and Payment Pills */}
-      <View style={styles.pillsRow}>
-        {hasGiven && (
-          <View
-            style={[
-              styles.pill,
-              {
-                backgroundColor: m3Colors.surfaceContainerLow,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <SymbolView
-              name={{
-                ios: 'drop.fill',
-                android: 'water_drop',
-                web: 'water_drop',
-              }}
-              size={13}
-              tintColor={m3Colors.primary}
-            />
-            <Text style={[styles.pillGivenText, { color: m3Colors.primary }]}>
-              +{item.delivered_jars} {t('delivery.fullJars')}
-            </Text>
+      {/* Center: Customer Name, Date/Time, Jar Counts */}
+      <View style={styles.centerContent}>
+        <Text
+          style={[styles.customerName, { color: m3Colors.onSurface }]}
+          numberOfLines={1}
+        >
+          {item.customer_name}
+        </Text>
+
+        <Text
+          style={[styles.timestamp, { color: m3Colors.onSurfaceVariant }]}
+          numberOfLines={1}
+        >
+          {formatDateHeader(item.date)} • {formatTimestamp(item.date)}
+        </Text>
+
+        {(hasGiven || hasCollected) && (
+          <View style={styles.jarsRow}>
+            {hasGiven && (
+              <View style={styles.jarTag}>
+                <SymbolView
+                  name={{
+                    ios: 'drop.fill',
+                    android: 'water_drop',
+                    web: 'water_drop',
+                  }}
+                  size={12}
+                  tintColor={m3Colors.primary}
+                />
+                <Text style={[styles.jarText, { color: m3Colors.primary }]}>
+                  {item.delivered_jars} {t('delivery.fullJars')}
+                </Text>
+              </View>
+            )}
+
+            {hasCollected && (
+              <View style={styles.jarTag}>
+                <SymbolView
+                  name={{
+                    ios: 'arrow.down.circle.fill',
+                    android: 'download',
+                    web: 'download',
+                  }}
+                  size={12}
+                  tintColor="#D97706"
+                />
+                <Text style={[styles.jarText, { color: '#D97706' }]}>
+                  {item.returned_jars} {t('delivery.emptyJars')}
+                </Text>
+              </View>
+            )}
           </View>
         )}
+      </View>
 
-        {hasCollected && (
-          <View
-            style={[
-              styles.pill,
-              {
-                backgroundColor: m3Colors.surfaceContainerLow,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <SymbolView
-              name={{
-                ios: 'arrow.down.circle.fill',
-                android: 'download',
-                web: 'download',
-              }}
-              size={13}
-              tintColor="#D97706"
-            />
-            <Text style={styles.pillCollectedText}>
-              -{item.returned_jars} {t('delivery.emptyJars')}
-            </Text>
-          </View>
-        )}
-
-        {item.amount > 0 && (
-          <View
-            style={[
-              styles.pill,
-              {
-                backgroundColor: m3Colors.surfaceContainer,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <Text
-              style={[styles.pillAmountText, { color: m3Colors.onSurface }]}
+      {/* Right: Correction badge, or Amount & Payment Method Badge, plus Running Balance */}
+      {(isCorrection || !isCollectedOnly || item.balance_after !== undefined) && (
+        <View style={styles.rightContent}>
+          {isCorrection ? (
+            <View
+              style={[
+                styles.methodBadge,
+                { backgroundColor: m3Colors.secondaryContainer },
+              ]}
             >
-              ₹{item.amount}
-            </Text>
-          </View>
-        )}
+              <Text
+                style={[
+                  styles.methodBadgeText,
+                  { color: m3Colors.onSecondaryContainer },
+                ]}
+              >
+                {t('history.correction')}
+              </Text>
+            </View>
+          ) : !isCollectedOnly ? (
+            <>
+              <Text style={[styles.amountText, { color: amountColor }]}>
+                ₹{displayAmount}
+              </Text>
 
-        {item.payment_received > 0 && (
-          <View
-            style={[
-              styles.pill,
-              {
-                backgroundColor: m3Colors.surfaceContainerLow,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <Text style={[styles.pillPaidText, { color: m3Colors.tertiary }]}>
-              {t('home.payment')}: ₹{item.payment_received}
-            </Text>
-          </View>
-        )}
+              {isPartialPayment && (
+                <Text style={[styles.partialText, { color: m3Colors.tertiary }]}>
+                  {t('history.paidLabel')}: ₹{item.payment_received}
+                </Text>
+              )}
 
-        {item.payment_method ? (
-          <View
-            style={[
-              styles.pill,
-              {
-                backgroundColor: m3Colors.surfaceContainerLow,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
+              {item.payment_method ? (
+                <View
+                  style={[
+                    styles.methodBadge,
+                    { backgroundColor: badgeBgColor },
+                  ]}
+                >
+                  <Text
+                    style={[styles.methodBadgeText, { color: badgeTextColor }]}
+                  >
+                    {getPaymentMethodLabel(item.payment_method)}
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          ) : null}
+
+          {item.balance_after !== undefined && (
             <Text
               style={[
-                styles.pillMethodText,
+                styles.balanceText,
                 {
                   color:
-                    item.payment_method === 'credit'
+                    item.balance_after > 0
                       ? m3Colors.error
                       : m3Colors.onSurfaceVariant,
                 },
               ]}
             >
-              {getPaymentMethodLabel(item.payment_method)}
+              {t('history.balanceLabel')}: ₹{item.balance_after}
             </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {item.notes ? (
-        <Text
-          style={[styles.notesText, { color: m3Colors.onSurfaceVariant }]}
-          numberOfLines={1}
-        >
-          {item.notes}
-        </Text>
-      ) : null}
-    </View>
+          )}
+        </View>
+      )}
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 4,
     elevation: 1,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  customerLink: {
+  avatarText: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  centerContent: {
     flex: 1,
-    marginRight: 8,
+    marginHorizontal: 12,
+    minWidth: 0,
   },
   customerName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   timestamp: {
@@ -260,49 +287,48 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontWeight: '500',
   },
-  deleteButton: {
-    padding: 4,
-  },
-  pillsRow: {
+  jarsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
     alignItems: 'center',
+    gap: 10,
+    marginTop: 5,
   },
-  pill: {
+  jarTag: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 3,
+  },
+  jarText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  rightContent: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
     gap: 4,
+  },
+  amountText: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  partialText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  methodBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 6,
-    borderWidth: 1,
   },
-  pillGivenText: {
-    fontSize: 12,
+  methodBadgeText: {
+    fontSize: 10,
     fontWeight: '700',
   },
-  pillCollectedText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#D97706',
-  },
-  pillAmountText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  pillPaidText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  pillMethodText: {
+  balanceText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  notesText: {
-    fontSize: 11,
-    fontStyle: 'italic',
-    marginTop: 6,
   },
 });
 

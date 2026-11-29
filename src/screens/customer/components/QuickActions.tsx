@@ -1,7 +1,6 @@
 import { useM3Colors } from "@/theme";
 import { useTranslation } from "@/i18n";
 import { makePhoneCall, openWhatsAppChat, sendWhatsAppBill } from "@/utils/communication";
-import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -11,7 +10,6 @@ export interface QuickActionsProps {
   name: string;
   bottleBalance?: number;
   outstandingBalance?: number;
-  customerId?: number;
 }
 
 export function QuickActions({
@@ -19,7 +17,6 @@ export function QuickActions({
   name,
   bottleBalance = 0,
   outstandingBalance = 0,
-  customerId,
 }: QuickActionsProps) {
   const m3Colors = useM3Colors();
   const { t, language } = useTranslation();
@@ -68,42 +65,8 @@ export function QuickActions({
         </TouchableOpacity>
       </View>
 
-      {/* Row 2: Log Delivery & Send Bill */}
+      {/* Row 2: Send Bill */}
       <View style={styles.buttonRow}>
-        <TouchableOpacity
-          style={[
-            styles.commButton,
-            {
-              backgroundColor: m3Colors.surfaceContainerHigh,
-              borderColor: m3Colors.outlineVariant,
-              borderWidth: 1,
-            },
-          ]}
-          activeOpacity={0.8}
-          onPress={() => {
-            if (customerId) {
-              router.push({
-                pathname: "/(tabs)",
-                params: { customerId: String(customerId) },
-              } as any);
-            } else {
-              router.push("/(tabs)" as any);
-            }
-          }}
-        >
-          <SymbolView
-            name={{ ios: "plus.circle.fill", android: "add_circle", web: "add_circle" }}
-            size={18}
-            tintColor={m3Colors.primary}
-          />
-          <Text
-            style={[styles.commButtonText, { color: m3Colors.onSurface }]}
-            numberOfLines={1}
-          >
-            {t('customer.logDelivery')}
-          </Text>
-        </TouchableOpacity>
-
         <TouchableOpacity
           style={[
             styles.commButton,

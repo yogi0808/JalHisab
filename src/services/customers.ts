@@ -54,7 +54,6 @@ export async function createCustomer(input: CreateCustomerInput): Promise<Custom
   const phone = input.phone?.trim() ?? '';
   const address = input.address?.trim() ?? '';
   const jarPrice = input.jar_price ?? 30.0;
-  const jarPrice2 = input.jar_price_2 ?? 0.0;
   const bottleBalance = input.bottle_balance ?? 0;
   const depositAmount = input.deposit_amount ?? 0.0;
   const outstandingBalance = input.outstanding_balance ?? 0.0;
@@ -62,13 +61,12 @@ export async function createCustomer(input: CreateCustomerInput): Promise<Custom
 
   const result = await db.runAsync(
     `INSERT INTO customers (
-      name, phone, address, jar_price, jar_price_2, bottle_balance, deposit_amount, outstanding_balance, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      name, phone, address, jar_price, bottle_balance, deposit_amount, outstanding_balance, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
     name,
     phone,
     address,
     jarPrice,
-    jarPrice2,
     bottleBalance,
     depositAmount,
     outstandingBalance,
@@ -110,10 +108,6 @@ export async function updateCustomer(
   if (input.jar_price !== undefined) {
     updates.push('jar_price = ?');
     params.push(input.jar_price);
-  }
-  if (input.jar_price_2 !== undefined) {
-    updates.push('jar_price_2 = ?');
-    params.push(input.jar_price_2);
   }
   if (input.bottle_balance !== undefined) {
     updates.push('bottle_balance = ?');

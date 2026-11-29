@@ -13,11 +13,12 @@ let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export async function flushDatabase(db?: SQLite.SQLiteDatabase): Promise<void> {
-  const targetDb = db || (await SQLite.openDatabaseAsync(DB_NAME));
+  const targetDb = db || dbInstance || (await SQLite.openDatabaseAsync(DB_NAME));
   await targetDb.execAsync(`
     PRAGMA foreign_keys = OFF;
     DROP TABLE IF EXISTS deliveries;
     DROP TABLE IF EXISTS customers;
+    DROP TABLE IF EXISTS daily_stocks;
     PRAGMA foreign_keys = ON;
     PRAGMA user_version = ${TARGET_SCHEMA_VERSION};
   `);
@@ -25,6 +26,10 @@ export async function flushDatabase(db?: SQLite.SQLiteDatabase): Promise<void> {
   await targetDb.execAsync(CREATE_DELIVERIES_TABLE_SQL);
   await targetDb.execAsync(CREATE_DAILY_STOCKS_TABLE_SQL);
   await targetDb.execAsync(CREATE_INDEXES_SQL);
+  if (!db) {
+    dbInstance = null;
+    initPromise = null;
+  }
   console.log('Database flushed and recreated with empty pristine tables.');
 }
 
@@ -51,11 +56,10 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
       );
       const currentVersion = versionResult?.user_version ?? 0;
 
-      // If database version is older than target, flush and recreate clean schema
+      // Ensure tables and indexes exist
       if (currentVersion < TARGET_SCHEMA_VERSION) {
         await flushDatabase(db);
       } else {
-        // Ensure tables and indexes exist
         await db.execAsync(CREATE_CUSTOMERS_TABLE_SQL);
         await db.execAsync(CREATE_DELIVERIES_TABLE_SQL);
         await db.execAsync(CREATE_DAILY_STOCKS_TABLE_SQL);

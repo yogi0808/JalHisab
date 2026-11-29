@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -28,14 +28,6 @@ export function DashboardHeader({
   const m3Colors = useM3Colors();
   const { t } = useTranslation();
   const isDayActivated = stats.openingStockToday !== null;
-
-  const deliveryProgress = useMemo(() => {
-    if (!stats.openingStockToday || stats.openingStockToday <= 0) return 0;
-    return Math.min(
-      100,
-      Math.round((stats.deliveredJarsToday / stats.openingStockToday) * 100)
-    );
-  }, [stats.openingStockToday, stats.deliveredJarsToday]);
 
   return (
     <View style={styles.headerSection}>
@@ -250,42 +242,7 @@ export function DashboardHeader({
               </Text>
 
               <View style={styles.inventoryGrid}>
-                {/* 1. Loaded Stock */}
-                <View
-                  style={[
-                    styles.invBox,
-                    {
-                      backgroundColor: m3Colors.surfaceContainer,
-                      borderColor: m3Colors.outlineVariant,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.invLabel,
-                      { color: m3Colors.onSurfaceVariant },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {t('home.loadedStock')}
-                  </Text>
-                  <Text
-                    style={[styles.invValue, { color: m3Colors.onSurface }]}
-                  >
-                    {stats.openingStockToday}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.invSubtext,
-                      { color: m3Colors.onSurfaceVariant },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {t('home.startingJars')}
-                  </Text>
-                </View>
-
-                {/* 2. Delivered */}
+                {/* 1. Total in Truck (Full Left + Empty Collected) */}
                 <View
                   style={[
                     styles.invBox,
@@ -300,9 +257,9 @@ export function DashboardHeader({
                       styles.invLabel,
                       { color: m3Colors.onPrimaryContainer },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
-                    {t('home.delivered')}
+                    {t('home.totalInTruck')}
                   </Text>
                   <Text
                     style={[
@@ -310,20 +267,20 @@ export function DashboardHeader({
                       { color: m3Colors.onPrimaryContainer },
                     ]}
                   >
-                    {stats.deliveredJarsToday}
+                    {(stats.remainingStockToday ?? 0) + stats.returnedJarsToday}
                   </Text>
                   <Text
                     style={[
                       styles.invSubtext,
                       { color: m3Colors.onPrimaryContainer, opacity: 0.8 },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
-                    {t('home.givenToCustomers')}
+                    {`${t('home.delivered')}: ${stats.deliveredJarsToday}`}
                   </Text>
                 </View>
 
-                {/* 3. Remaining in Truck */}
+                {/* 2. Full Jars Left */}
                 <View
                   style={[
                     styles.invBox,
@@ -348,7 +305,7 @@ export function DashboardHeader({
                             : m3Colors.tertiary,
                       },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {t('home.inTruckLeft')}
                   </Text>
@@ -376,53 +333,39 @@ export function DashboardHeader({
                         opacity: 0.8,
                       },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {t('home.fullJarsLeft')}
                   </Text>
                 </View>
-              </View>
 
-              {/* Visual Progress Bar */}
-              <View style={styles.progressContainer}>
+                {/* 3. Empty Jars Collected */}
                 <View
                   style={[
-                    styles.progressBarBackground,
-                    { backgroundColor: m3Colors.surfaceContainerHighest },
+                    styles.invBox,
+                    {
+                      backgroundColor: m3Colors.surfaceContainer,
+                      borderColor: m3Colors.outlineVariant,
+                    },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.progressBarFill,
-                      {
-                        width: `${deliveryProgress}%`,
-                        backgroundColor: m3Colors.primary,
-                      },
-                    ]}
-                  />
-                </View>
-                <View style={styles.progressDetailsRow}>
                   <Text
-                    style={[
-                      styles.progressText,
-                      { color: m3Colors.onSurfaceVariant },
-                    ]}
+                    style={[styles.invLabel, { color: '#D97706' }]}
+                    numberOfLines={2}
                   >
-                    {t('home.deliveryProgress', {
-                      progress: deliveryProgress,
-                      delivered: stats.deliveredJarsToday,
-                      total: stats.openingStockToday ?? 0,
-                    })}
+                    {t('home.emptyJars')}
+                  </Text>
+                  <Text style={[styles.invValue, { color: '#D97706' }]}>
+                    {stats.returnedJarsToday}
                   </Text>
                   <Text
                     style={[
-                      styles.progressRemainingText,
-                      { color: m3Colors.tertiary },
+                      styles.invSubtext,
+                      { color: m3Colors.onSurfaceVariant },
                     ]}
+                    numberOfLines={2}
                   >
-                    {t('home.jarsAvailable', {
-                      count: stats.remainingStockToday ?? 0,
-                    })}
+                    {t('home.collectedOnTruck')}
                   </Text>
                 </View>
               </View>
@@ -440,7 +383,7 @@ export function DashboardHeader({
               </Text>
 
               <View style={styles.collectionsGrid}>
-                {/* Empty Jars Collected */}
+                {/* Delivered Today */}
                 <View
                   style={[
                     styles.collCard,
@@ -459,12 +402,12 @@ export function DashboardHeader({
                     >
                       <SymbolView
                         name={{
-                          ios: 'arrow.down.circle.fill',
-                          android: 'download',
-                          web: 'download',
+                          ios: 'drop.fill',
+                          android: 'water_drop',
+                          web: 'water_drop',
                         }}
                         size={15}
-                        tintColor="#D97706"
+                        tintColor={m3Colors.primary}
                       />
                     </View>
                     <Text
@@ -474,11 +417,11 @@ export function DashboardHeader({
                       ]}
                       numberOfLines={1}
                     >
-                      {t('home.emptyJars')}
+                      {t('home.delivered')}
                     </Text>
                   </View>
-                  <Text style={[styles.collValue, { color: '#D97706' }]}>
-                    {stats.returnedJarsToday}
+                  <Text style={[styles.collValue, { color: m3Colors.primary }]}>
+                    {stats.deliveredJarsToday}
                   </Text>
                   <Text
                     style={[
@@ -487,7 +430,7 @@ export function DashboardHeader({
                     ]}
                     numberOfLines={1}
                   >
-                    {t('home.collectedOnTruck')}
+                    {t('home.givenToCustomers')}
                   </Text>
                 </View>
 
@@ -547,6 +490,53 @@ export function DashboardHeader({
             </View>
           </>
         )}
+
+        {/* Total Jars Held Across All Customers */}
+        <View
+          style={[
+            styles.customerJarsBar,
+            {
+              backgroundColor: m3Colors.surfaceContainer,
+              borderColor: m3Colors.outlineVariant,
+            },
+          ]}
+        >
+          <View style={styles.customerJarsLeft}>
+            <View
+              style={[
+                styles.collIconCircle,
+                { backgroundColor: m3Colors.primaryContainer },
+              ]}
+            >
+              <SymbolView
+                name={{
+                  ios: 'waterbottle.fill',
+                  android: 'local_drink',
+                  web: 'local_drink',
+                }}
+                size={13}
+                tintColor={m3Colors.onPrimaryContainer}
+              />
+            </View>
+            <Text
+              style={[
+                styles.customerJarsLabel,
+                { color: m3Colors.onSurfaceVariant },
+              ]}
+              numberOfLines={1}
+            >
+              {t('home.jarsWithCustomers')}
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.customerJarsValue,
+              { color: m3Colors.primary },
+            ]}
+          >
+            {stats.totalBottleBalance}
+          </Text>
+        </View>
       </View>
 
       {/* ACTIVE CUSTOMERS SECTION */}
@@ -736,7 +726,6 @@ const styles = StyleSheet.create({
   inventoryGrid: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 10,
   },
   invBox: {
     flex: 1,
@@ -760,34 +749,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     marginTop: 2,
     textAlign: 'center',
-  },
-  progressContainer: {
-    marginTop: 2,
-  },
-  progressBarBackground: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  progressDetailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 5,
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  progressText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  progressRemainingText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   collectionsSection: {},
   collectionsGrid: {
@@ -827,6 +788,33 @@ const styles = StyleSheet.create({
     fontSize: 9,
     marginTop: 2,
     textAlign: 'center',
+  },
+  customerJarsBar: {
+    marginTop: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  customerJarsLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  customerJarsLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  customerJarsValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   sectionHeadingRow: {
     flexDirection: 'row',

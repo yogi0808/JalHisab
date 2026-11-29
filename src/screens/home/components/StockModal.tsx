@@ -10,6 +10,12 @@ import { SymbolView } from 'expo-symbols';
 import { BottomSheet } from '@/components/ui';
 import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
+import {
+  DEFAULT_MAX_INT_LENGTH,
+  DEFAULT_MAX_INT_VALUE,
+  parseIntegerInput,
+  sanitizeIntegerInput,
+} from '@/utils/numberInput';
 
 export interface StockModalProps {
   visible: boolean;
@@ -39,8 +45,7 @@ export function StockModal({
   }, [visible, initialStock]);
 
   const handleConfirm = () => {
-    const parsedStock = parseInt(stockInput.trim(), 10);
-    const validStock = isNaN(parsedStock) || parsedStock < 0 ? 0 : parsedStock;
+    const validStock = parseIntegerInput(stockInput, 0);
     onSaveStock(validStock);
   };
 
@@ -110,7 +115,7 @@ export function StockModal({
               },
             ]}
             onPress={() => {
-              const current = parseInt(stockInput, 10) || 0;
+              const current = parseIntegerInput(stockInput, 0);
               setStockInput(Math.max(0, current - 5).toString());
             }}
           >
@@ -131,12 +136,12 @@ export function StockModal({
               },
             ]}
             value={stockInput}
-            onChangeText={setStockInput}
-            keyboardType="numeric"
+            onChangeText={(text) => setStockInput(sanitizeIntegerInput(text))}
+            keyboardType="number-pad"
             placeholder={t('stockModal.inputPlaceholder') || '0'}
             placeholderTextColor={m3Colors.onSurfaceVariant}
             textAlign="center"
-            maxLength={4}
+            maxLength={DEFAULT_MAX_INT_LENGTH}
           />
 
           <TouchableOpacity
@@ -148,8 +153,10 @@ export function StockModal({
               },
             ]}
             onPress={() => {
-              const current = parseInt(stockInput, 10) || 0;
-              setStockInput((current + 5).toString());
+              const current = parseIntegerInput(stockInput, 0);
+              setStockInput(
+                Math.min(DEFAULT_MAX_INT_VALUE, current + 5).toString()
+              );
             }}
           >
             <Text

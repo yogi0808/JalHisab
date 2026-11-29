@@ -18,9 +18,9 @@ import {
   getDashboardStats,
   getTodayCustomerDeliveries,
   getTodayStock,
-  quickLogJarChange,
   setTodayStock,
 } from '@/services';
+import { DEFAULT_MAX_INT_VALUE } from '@/utils/numberInput';
 import { AlertDialog, LoadingIndicator } from '@/components/ui';
 import { useAlertDialog } from '@/hooks/useAlertDialog';
 import { useTranslation } from '@/i18n';
@@ -106,6 +106,11 @@ export function HomeScreen() {
       await loadData();
     } catch (err) {
       console.error('Failed to set today stock:', err);
+      showAlert({
+        title: t('common.error'),
+        message: t('alerts.error'),
+        confirmText: t('common.ok'),
+      });
     }
   };
 
@@ -124,36 +129,110 @@ export function HomeScreen() {
     });
   }, [customers, searchQuery]);
 
+  const totalStagedFullDelta = useMemo(() => {
+    return Object.entries(stagedMap).reduce((sum, [idStr, staged]) => {
+      const cid = Number(idStr);
+      const saved = todayCounts[cid]?.deliveredToday ?? 0;
+      return sum + Math.max(0, staged.full - saved);
+    }, 0);
+  }, [stagedMap, todayCounts]);
+
   // Adjust staged counts locally (starts from today's saved count)
   const handleStepStaged = (
     customerId: number,
     type: 'full' | 'empty',
     delta: 1 | -1
   ) => {
+    const currentCustomer = customers.find((c) => c.id === customerId);
+    const saved = todayCounts[customerId] || {
+      deliveredToday: 0,
+      returnedToday: 0,
+    };
+    const current = stagedMap[customerId] || {
+      full: saved.deliveredToday,
+      empty: saved.returnedToday,
+      isCash: true,
+    };
+
+    if (
+      type === 'full' &&
+      delta === 1 &&
+      stats.remainingStockToday !== null
+    ) {
+      const availableStock = Math.max(
+        0,
+        stats.remainingStockToday - totalStagedFullDelta
+      );
+      if (availableStock <= 0) {
+        showAlert({
+          title: t('home.insufficientStockTitle'),
+          message: t('home.insufficientStockMsg', {
+            count: stats.remainingStockToday,
+          }),
+          confirmText: t('common.ok'),
+        });
+        return;
+      }
+    }
+
+    if (type === 'full' && delta === -1 && currentCustomer) {
+      const nextDeltaFull = current.full - 1 - saved.deliveredToday;
+      const currentDeltaEmpty = current.empty - saved.returnedToday;
+      if (currentCustomer.bottle_balance + nextDeltaFull - currentDeltaEmpty < 0) {
+        showAlert({
+          title: t('home.minFullTitle'),
+          message: t('home.minFullMsg'),
+          confirmText: t('common.ok'),
+        });
+        return;
+      }
+    }
+
+    if (type === 'empty' && delta === 1 && currentCustomer) {
+      const currentDeltaFull = current.full - saved.deliveredToday;
+      const nextDeltaEmpty = current.empty + 1 - saved.returnedToday;
+      const maxReturnable = Math.max(
+        0,
+        currentCustomer.bottle_balance + currentDeltaFull
+      );
+      if (nextDeltaEmpty > maxReturnable) {
+        showAlert({
+          title: t('home.maxReturnTitle'),
+          message: t('home.maxReturnMsg', { max: maxReturnable }),
+          confirmText: t('common.ok'),
+        });
+        return;
+      }
+    }
+
     try {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     } catch {}
 
     setStagedMap((prev) => {
-      const saved = todayCounts[customerId] || {
+      const prevSaved = todayCounts[customerId] || {
         deliveredToday: 0,
         returnedToday: 0,
       };
-      const current = prev[customerId] || {
-        full: saved.deliveredToday,
-        empty: saved.returnedToday,
+      const prevCurrent = prev[customerId] || {
+        full: prevSaved.deliveredToday,
+        empty: prevSaved.returnedToday,
         isCash: true,
       };
 
       const newFull =
-        type === 'full' ? Math.max(0, current.full + delta) : current.full;
+        type === 'full'
+          ? Math.min(DEFAULT_MAX_INT_VALUE, Math.max(0, prevCurrent.full + delta))
+          : prevCurrent.full;
       const newEmpty =
-        type === 'empty' ? Math.max(0, current.empty + delta) : current.empty;
+        type === 'empty'
+          ? Math.min(DEFAULT_MAX_INT_VALUE, Math.max(0, prevCurrent.empty + delta))
+          : prevCurrent.empty;
 
       // If counts match saved counts for today, collapse staged edit
       if (
-        newFull === saved.deliveredToday &&
-        newEmpty === saved.returnedToday
+        newFull === prevSaved.deliveredToday &&
+        newEmpty === prevSaved.returnedToday
       ) {
         const next = { ...prev };
         delete next[customerId];
@@ -163,12 +242,130 @@ export function HomeScreen() {
       return {
         ...prev,
         [customerId]: {
-          ...current,
+          ...prevCurrent,
           full: newFull,
           empty: newEmpty,
         },
       };
     });
+  };
+
+  const handleSetStaged = (
+    customerId: number,
+    type: 'full' | 'empty',
+    value: number
+  ): number => {
+    const currentCustomer = customers.find((c) => c.id === customerId);
+    const saved = todayCounts[customerId] || {
+      deliveredToday: 0,
+      returnedToday: 0,
+    };
+    const current = stagedMap[customerId] || {
+      full: saved.deliveredToday,
+      empty: saved.returnedToday,
+      isCash: true,
+    };
+
+    let target = Math.min(DEFAULT_MAX_INT_VALUE, Math.max(0, Math.floor(value)));
+
+    if (type === 'full' && currentCustomer) {
+      const currentDeltaEmpty = current.empty - saved.returnedToday;
+      const minDeltaFull = currentDeltaEmpty - currentCustomer.bottle_balance;
+      const minAllowedFull = Math.max(0, saved.deliveredToday + minDeltaFull);
+
+      if (target < minAllowedFull) {
+        showAlert({
+          title: t('home.minFullTitle'),
+          message: t('home.minFullMsg'),
+          confirmText: t('common.ok'),
+        });
+        target = minAllowedFull;
+      }
+    }
+
+    if (type === 'full' && stats.remainingStockToday !== null) {
+      const thisCustomerStagedDelta = Math.max(
+        0,
+        current.full - saved.deliveredToday
+      );
+      const otherCustomersStagedDelta = Math.max(
+        0,
+        totalStagedFullDelta - thisCustomerStagedDelta
+      );
+      const availableForThisCustomer = Math.max(
+        0,
+        stats.remainingStockToday - otherCustomersStagedDelta
+      );
+      const maxAllowedFull = saved.deliveredToday + availableForThisCustomer;
+
+      if (target > maxAllowedFull) {
+        showAlert({
+          title: t('home.insufficientStockTitle'),
+          message: t('home.insufficientStockMsg', {
+            count: stats.remainingStockToday,
+          }),
+          confirmText: t('common.ok'),
+        });
+        target = maxAllowedFull;
+      }
+    }
+
+    if (type === 'empty' && currentCustomer) {
+      const currentDeltaFull = current.full - saved.deliveredToday;
+      const maxReturnable = Math.max(
+        0,
+        currentCustomer.bottle_balance + currentDeltaFull
+      );
+      const maxAllowedEmpty = saved.returnedToday + maxReturnable;
+
+      if (target > maxAllowedEmpty) {
+        showAlert({
+          title: t('home.maxReturnTitle'),
+          message: t('home.maxReturnMsg', { max: maxReturnable }),
+          confirmText: t('common.ok'),
+        });
+        target = maxAllowedEmpty;
+      }
+    }
+
+    try {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    } catch {}
+
+    setStagedMap((prev) => {
+      const prevSaved = todayCounts[customerId] || {
+        deliveredToday: 0,
+        returnedToday: 0,
+      };
+      const prevCurrent = prev[customerId] || {
+        full: prevSaved.deliveredToday,
+        empty: prevSaved.returnedToday,
+        isCash: true,
+      };
+
+      const newFull = type === 'full' ? target : prevCurrent.full;
+      const newEmpty = type === 'empty' ? target : prevCurrent.empty;
+
+      if (
+        newFull === prevSaved.deliveredToday &&
+        newEmpty === prevSaved.returnedToday
+      ) {
+        const next = { ...prev };
+        delete next[customerId];
+        return next;
+      }
+
+      return {
+        ...prev,
+        [customerId]: {
+          ...prevCurrent,
+          full: newFull,
+          empty: newEmpty,
+        },
+      };
+    });
+
+    return target;
   };
 
   const handleTogglePaymentMode = (customerId: number, isCash: boolean) => {
@@ -217,12 +414,51 @@ export function HomeScreen() {
     const deltaEmpty = staged.empty - saved.returnedToday;
     if (deltaFull === 0 && deltaEmpty === 0) return;
 
+    if (
+      deltaFull > 0 &&
+      stats.remainingStockToday !== null &&
+      deltaFull > stats.remainingStockToday
+    ) {
+      showAlert({
+        title: t('home.insufficientStockTitle'),
+        message: t('home.insufficientStockMsg', {
+          count: stats.remainingStockToday,
+        }),
+        confirmText: t('common.ok'),
+      });
+      return;
+    }
+
     const currentCustomer = customers.find((c) => c.id === customerId);
     if (!currentCustomer) return;
 
-    const totalAmount = Math.max(0, deltaFull * currentCustomer.jar_price);
-    const paymentReceived = staged.isCash ? totalAmount : 0;
-    const paymentMethod = staged.isCash ? 'cash' : 'credit';
+    if (currentCustomer.bottle_balance + deltaFull - deltaEmpty < 0) {
+      showAlert({
+        title: t('home.minFullTitle'),
+        message: t('home.minFullMsg'),
+        confirmText: t('common.ok'),
+      });
+      return;
+    }
+
+    const maxReturnable = Math.max(
+      0,
+      currentCustomer.bottle_balance + deltaFull
+    );
+    if (deltaEmpty > maxReturnable) {
+      showAlert({
+        title: t('home.maxReturnTitle'),
+        message: t('home.maxReturnMsg', { max: maxReturnable }),
+        confirmText: t('common.ok'),
+      });
+      return;
+    }
+
+    const totalAmount = deltaFull > 0 ? deltaFull * currentCustomer.jar_price : 0;
+    const paymentReceived =
+      deltaFull > 0 && staged.isCash ? totalAmount : 0;
+    const paymentMethod =
+      deltaFull > 0 ? (staged.isCash ? 'cash' : 'credit') : 'cash';
 
     setSavingMap((prev) => ({ ...prev, [customerId]: true }));
 
@@ -237,6 +473,7 @@ export function HomeScreen() {
         ...prev,
         deliveredJarsToday: updatedDelivered,
         returnedJarsToday: Math.max(0, prev.returnedJarsToday + deltaEmpty),
+        totalBottleBalance: prev.totalBottleBalance + (deltaFull - deltaEmpty),
         collectedRevenueToday: Math.max(
           0,
           prev.collectedRevenueToday + paymentReceived
@@ -269,29 +506,20 @@ export function HomeScreen() {
     );
 
     try {
-      if (deltaFull > 0 || deltaEmpty > 0) {
-        await createDelivery({
-          customer_id: customerId,
-          delivered_jars: Math.max(0, deltaFull),
-          returned_jars: Math.max(0, deltaEmpty),
-          amount: totalAmount,
-          payment_received: paymentReceived,
-          payment_method: paymentMethod,
-          notes: `Delivery logged (+${Math.max(0, deltaFull)} full, +${Math.max(0, deltaEmpty)} empty)`,
-        });
-      }
+      const isCorrection = deltaFull < 0 || deltaEmpty < 0;
+      const notes = isCorrection
+        ? `Correction logged (${deltaFull} full, ${deltaEmpty} empty)`
+        : `Delivery logged (+${deltaFull} full, +${deltaEmpty} empty)`;
 
-      if (deltaFull < 0) {
-        for (let i = 0; i < Math.abs(deltaFull); i++) {
-          await quickLogJarChange(customerId, 'full', -1);
-        }
-      }
-
-      if (deltaEmpty < 0) {
-        for (let i = 0; i < Math.abs(deltaEmpty); i++) {
-          await quickLogJarChange(customerId, 'empty', -1);
-        }
-      }
+      await createDelivery({
+        customer_id: customerId,
+        delivered_jars: deltaFull,
+        returned_jars: deltaEmpty,
+        amount: totalAmount,
+        payment_received: paymentReceived,
+        payment_method: paymentMethod,
+        notes,
+      });
 
       try {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -319,29 +547,6 @@ export function HomeScreen() {
         return next;
       });
     }
-  };
-
-  const handleUndoDelivery = (customerId: number) => {
-    showAlert({
-      title: t('delivery.undoDeliveryTitle'),
-      message: t('delivery.undoDeliveryMsg'),
-      confirmText: t('common.undo'),
-      dismissText: t('common.cancel'),
-      isDestructive: true,
-      onConfirm: async () => {
-        try {
-          await quickLogJarChange(customerId, 'full', -1);
-          await loadData();
-        } catch (err) {
-          console.error('Failed to undo delivery:', err);
-          showAlert({
-            title: t('common.error'),
-            message: t('alerts.error'),
-            confirmText: t('common.ok'),
-          });
-        }
-      },
-    });
   };
 
   const todayFormatted = useMemo(() => {
@@ -387,10 +592,10 @@ export function HomeScreen() {
             staged={stagedMap[item.id]}
             isSaving={savingMap[item.id]}
             onStepStaged={handleStepStaged}
+            onSetStaged={handleSetStaged}
             onTogglePaymentMode={handleTogglePaymentMode}
             onDiscardStaged={handleDiscardStaged}
             onSaveDelivery={handleSaveDelivery}
-            onUndoDelivery={handleUndoDelivery}
           />
         )}
         ListHeaderComponent={

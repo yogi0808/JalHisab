@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -6,31 +6,49 @@ import {
   TouchableOpacity,
   FlatList,
   RefreshControl,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import {
-  getDeliveries,
-  getDeliveryCount,
-  getDeliveryMetrics,
-  deleteDelivery,
-} from '@/services';
-import { DeliveryWithCustomer } from '@/db/schema';
-import { AlertDialog, LoadingIndicator } from '@/components/ui';
-import { useAlertDialog } from '@/hooks/useAlertDialog';
+import { getDeliveries, getDeliveryCount, getCustomers } from '@/services';
+import { Customer, DeliveryWithCustomer } from '@/db/schema';
+import { LoadingIndicator } from '@/components/ui';
+import DateRangePickerSheet, {
+  formatLocalDateISO,
+  parseLocalDateISO,
+} from '@/components/DateRangePickerSheet';
 import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
 import DeliveryHistoryCard from './components/DeliveryHistoryCard';
+import MonthSectionHeader from './components/MonthSectionHeader';
+import CustomerFilterSheet from './components/CustomerFilterSheet';
 
-type HistoryFilter = 'all' | 'today';
+type HistoryFilter = 'all' | 'today' | 'week' | 'month' | 'custom';
+
+type ListItem =
+  | {
+      type: 'header';
+      id: string;
+      monthLabel: string;
+      deliveredJars: number;
+      collectedAmount: number;
+      dueAmount: number;
+    }
+  | {
+      type: 'item';
+      id: string;
+      delivery: DeliveryWithCustomer;
+    };
 
 const PAGE_SIZE = 20;
 
 export function HistoryScreen() {
   const m3Colors = useM3Colors();
-  const { t } = useTranslation();
-  const { showAlert, alertProps } = useAlertDialog();
+  const { t, language } = useTranslation();
+
+  const locale =
+    language === 'hi' ? 'hi-IN' : language === 'gu' ? 'gu-IN' : 'en-IN';
 
   const [deliveries, setDeliveries] = useState<DeliveryWithCustomer[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -39,12 +57,61 @@ export function HistoryScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [filter, setFilter] = useState<HistoryFilter>('all');
-  const [summaryMetrics, setSummaryMetrics] = useState({
-    delivered: 0,
-    returned: 0,
-    collected: 0,
-  });
+  const [customStartDate, setCustomStartDate] = useState<string | null>(null);
+  const [customEndDate, setCustomEndDate] = useState<string | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
+
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(
+    null
+  );
+  const [customerSheetVisible, setCustomerSheetVisible] = useState(false);
+
   const isFetchingMore = useRef(false);
+
+  const filterParams = useMemo(() => {
+    const now = new Date();
+    const todayISO = formatLocalDateISO(now);
+    const base: {
+      customerId?: number;
+      isToday?: boolean;
+      startDate?: string;
+      endDate?: string;
+    } = {};
+
+    if (selectedCustomerId !== null) {
+      base.customerId = selectedCustomerId;
+    }
+
+    if (filter === 'today') {
+      base.isToday = true;
+    } else if (filter === 'week') {
+      const day = now.getDay();
+      const diffToMonday = day === 0 ? 6 : day - 1;
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - diffToMonday);
+      base.startDate = formatLocalDateISO(monday);
+      base.endDate = todayISO;
+    } else if (filter === 'month') {
+      const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      base.startDate = formatLocalDateISO(firstOfMonth);
+      base.endDate = todayISO;
+    } else if (filter === 'custom' && customStartDate) {
+      base.startDate = customStartDate;
+      base.endDate = customEndDate ?? customStartDate;
+    }
+
+    return base;
+  }, [filter, customStartDate, customEndDate, selectedCustomerId]);
+
+  const fetchCustomersList = useCallback(async () => {
+    try {
+      const list = await getCustomers();
+      setCustomers(list);
+    } catch (err) {
+      console.error('Failed to load customers for filter:', err);
+    }
+  }, []);
 
   const fetchHistory = useCallback(
     async (isRefresh = false) => {
@@ -55,19 +122,16 @@ export function HistoryScreen() {
       }
 
       try {
-        const isTodayFilter = filter === 'today';
-        const [data, count, metrics] = await Promise.all([
+        const [data, count] = await Promise.all([
           getDeliveries({
-            isToday: isTodayFilter,
+            ...filterParams,
             limit: PAGE_SIZE,
             offset: 0,
           }),
-          getDeliveryCount({ isToday: isTodayFilter }),
-          getDeliveryMetrics({ isToday: isTodayFilter }),
+          getDeliveryCount(filterParams),
         ]);
         setDeliveries(data);
         setTotalCount(count);
-        setSummaryMetrics(metrics);
         setHasMore(data.length < count);
       } catch (err) {
         console.error('Failed to fetch delivery history:', err);
@@ -76,8 +140,12 @@ export function HistoryScreen() {
         setRefreshing(false);
       }
     },
-    [filter]
+    [filterParams]
   );
+
+  useEffect(() => {
+    fetchCustomersList();
+  }, [fetchCustomersList]);
 
   useEffect(() => {
     fetchHistory();
@@ -85,8 +153,9 @@ export function HistoryScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      fetchCustomersList();
       fetchHistory();
-    }, [fetchHistory])
+    }, [fetchCustomersList, fetchHistory])
   );
 
   const onRefresh = useCallback(() => {
@@ -107,9 +176,8 @@ export function HistoryScreen() {
     setLoadingMore(true);
 
     try {
-      const isTodayFilter = filter === 'today';
       const nextBatch = await getDeliveries({
-        isToday: isTodayFilter,
+        ...filterParams,
         limit: PAGE_SIZE,
         offset: deliveries.length,
       });
@@ -134,33 +202,135 @@ export function HistoryScreen() {
     loading,
     refreshing,
     loadingMore,
-    filter,
+    filterParams,
     deliveries.length,
     totalCount,
   ]);
 
-  const handleDeleteDelivery = (item: DeliveryWithCustomer) => {
-    showAlert({
-      title: t('history.deleteDeliveryTitle'),
-      message: `${t('history.deleteDeliveryMsg')} (${item.customer_name})`,
-      confirmText: t('common.delete'),
-      dismissText: t('common.cancel'),
-      isDestructive: true,
-      onConfirm: async () => {
-        try {
-          await deleteDelivery(item.id);
-          fetchHistory();
-        } catch (err) {
-          console.error('Failed to delete delivery:', err);
-          showAlert({
-            title: t('common.error'),
-            message: t('alerts.error'),
-            confirmText: t('common.ok'),
-          });
-        }
-      },
-    });
+  const groupedListItems = useMemo<ListItem[]>(() => {
+    if (deliveries.length === 0) return [];
+
+    const monthGroups = new Map<
+      string,
+      {
+        monthLabel: string;
+        deliveredJars: number;
+        collectedAmount: number;
+        dueAmount: number;
+        items: DeliveryWithCustomer[];
+      }
+    >();
+
+    for (const delivery of deliveries) {
+      const d = new Date(delivery.date);
+      const isValidDate = !Number.isNaN(d.getTime());
+      const monthKey = isValidDate
+        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+        : 'unknown';
+      const monthLabel = isValidDate
+        ? d.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+        : delivery.date;
+
+      let group = monthGroups.get(monthKey);
+      if (!group) {
+        group = {
+          monthLabel,
+          deliveredJars: 0,
+          collectedAmount: 0,
+          dueAmount: 0,
+          items: [],
+        };
+        monthGroups.set(monthKey, group);
+      }
+
+      group.deliveredJars += delivery.delivered_jars;
+      group.collectedAmount += delivery.payment_received;
+      const due = Math.max(0, delivery.amount - delivery.payment_received);
+      group.dueAmount += due;
+      group.items.push(delivery);
+    }
+
+    const result: ListItem[] = [];
+    for (const [monthKey, group] of monthGroups.entries()) {
+      result.push({
+        type: 'header',
+        id: `header-${monthKey}`,
+        monthLabel: group.monthLabel,
+        deliveredJars: group.deliveredJars,
+        collectedAmount: group.collectedAmount,
+        dueAmount: group.dueAmount,
+      });
+      for (const delivery of group.items) {
+        result.push({
+          type: 'item',
+          id: `delivery-${delivery.id}`,
+          delivery,
+        });
+      }
+    }
+
+    return result;
+  }, [deliveries, locale]);
+
+  const customRangeLabel = useMemo(() => {
+    if (!customStartDate) return t('history.filterCustom');
+    const formatShort = (iso: string) =>
+      parseLocalDateISO(iso).toLocaleDateString(locale, {
+        day: 'numeric',
+        month: 'short',
+      });
+    if (!customEndDate || customEndDate === customStartDate) {
+      return formatShort(customStartDate);
+    }
+    return `${formatShort(customStartDate)} – ${formatShort(customEndDate)}`;
+  }, [customStartDate, customEndDate, locale, t]);
+
+  const selectedCustomerName = useMemo(() => {
+    if (selectedCustomerId === null) return null;
+    return (
+      customers.find((c) => c.id === selectedCustomerId)?.name ?? null
+    );
+  }, [customers, selectedCustomerId]);
+
+  const activeFilterSubtitle = useMemo(() => {
+    const datePart =
+      filter === 'today'
+        ? t('history.filterToday')
+        : filter === 'week'
+          ? t('history.filterWeek')
+          : filter === 'month'
+            ? t('history.filterMonth')
+            : filter === 'custom'
+              ? customRangeLabel
+              : t('history.allDeliveries');
+    return selectedCustomerName ? `${selectedCustomerName} • ${datePart}` : datePart;
+  }, [filter, customRangeLabel, selectedCustomerName, t]);
+
+  const handleSelectFilter = (next: HistoryFilter) => {
+    if (next === 'custom') {
+      setPickerVisible(true);
+    } else {
+      setFilter(next);
+    }
   };
+
+  const handleApplyCustomRange = (startDate: string, endDate: string) => {
+    setCustomStartDate(startDate);
+    setCustomEndDate(endDate);
+    setFilter('custom');
+    setPickerVisible(false);
+  };
+
+  const filterChips: { key: HistoryFilter; label: string }[] = [
+    { key: 'all', label: t('history.filterAll') },
+    { key: 'today', label: t('history.filterToday') },
+    { key: 'week', label: t('history.filterWeek') },
+    { key: 'month', label: t('history.filterMonth') },
+    {
+      key: 'custom',
+      label: filter === 'custom' ? customRangeLabel : t('history.filterCustom'),
+    },
+  ];
 
   return (
     <SafeAreaView
@@ -179,197 +349,115 @@ export function HistoryScreen() {
               { color: m3Colors.onSurfaceVariant },
             ]}
           >
-            {totalCount} • {filter === 'today' ? t('history.filterToday') : t('history.allDeliveries')}
+            {totalCount} • {activeFilterSubtitle}
           </Text>
-        </View>
-
-        {/* Filter Toggle */}
-        <View
-          style={[
-            styles.filterSegment,
-            { backgroundColor: m3Colors.surfaceContainer },
-          ]}
-        >
-          <TouchableOpacity
-            style={[
-              styles.segmentBtn,
-              filter === 'all' && [
-                styles.segmentBtnActive,
-                { backgroundColor: m3Colors.surfaceContainerLowest },
-              ],
-            ]}
-            onPress={() => setFilter('all')}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                {
-                  color:
-                    filter === 'all'
-                      ? m3Colors.primary
-                      : m3Colors.onSurfaceVariant,
-                },
-                filter === 'all' && styles.segmentTextActive,
-              ]}
-            >
-              {t('history.filterAll')}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.segmentBtn,
-              filter === 'today' && [
-                styles.segmentBtnActive,
-                { backgroundColor: m3Colors.surfaceContainerLowest },
-              ],
-            ]}
-            onPress={() => setFilter('today')}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                {
-                  color:
-                    filter === 'today'
-                      ? m3Colors.primary
-                      : m3Colors.onSurfaceVariant,
-                },
-                filter === 'today' && styles.segmentTextActive,
-              ]}
-            >
-              {t('history.filterToday')}
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
 
-      {/* Metric Summary Cards */}
-      <View style={styles.metricsRow}>
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: m3Colors.surfaceContainerLowest,
-              borderColor: m3Colors.outlineVariant,
-            },
-          ]}
+      {/* Filter Chips */}
+      <View style={styles.filterScrollView}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterBar}
         >
-          <View style={styles.metricCardTop}>
+          {/* Customer Filter Chip */}
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setCustomerSheetVisible(true)}
+            style={[
+              styles.filterChip,
+              {
+                backgroundColor:
+                  selectedCustomerId !== null
+                    ? m3Colors.primary
+                    : m3Colors.surfaceContainer,
+                borderColor:
+                  selectedCustomerId !== null
+                    ? m3Colors.primary
+                    : m3Colors.outlineVariant,
+              },
+            ]}
+          >
             <SymbolView
               name={{
-                ios: 'drop.fill',
-                android: 'water_drop',
-                web: 'water_drop',
+                ios: 'person.fill',
+                android: 'person',
+                web: 'person',
               }}
-              size={14}
-              tintColor={m3Colors.primary}
+              size={13}
+              tintColor={
+                selectedCustomerId !== null
+                  ? m3Colors.onPrimary
+                  : m3Colors.onSurfaceVariant
+              }
             />
             <Text
-              style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
+              style={[
+                styles.filterChipText,
+                {
+                  color:
+                    selectedCustomerId !== null
+                      ? m3Colors.onPrimary
+                      : m3Colors.onSurfaceVariant,
+                },
+              ]}
               numberOfLines={1}
             >
-              {t('history.totalDelivered')}
+              {selectedCustomerName ?? t('history.allCustomers')}
             </Text>
-          </View>
-          <Text
-            style={[styles.metricValue, { color: m3Colors.primary }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            +{summaryMetrics.delivered}
-          </Text>
-          <Text
-            style={[styles.metricCaption, { color: m3Colors.onSurfaceVariant }]}
-            numberOfLines={1}
-          >
-            {t('delivery.fullJars')}
-          </Text>
-        </View>
+          </TouchableOpacity>
 
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: m3Colors.surfaceContainerLowest,
-              borderColor: m3Colors.outlineVariant,
-            },
-          ]}
-        >
-          <View style={styles.metricCardTop}>
-            <SymbolView
-              name={{
-                ios: 'arrow.down.circle.fill',
-                android: 'download',
-                web: 'download',
-              }}
-              size={14}
-              tintColor="#D97706"
-            />
-            <Text
-              style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
-              numberOfLines={1}
-            >
-              {t('history.emptyReturned')}
-            </Text>
-          </View>
-          <Text
-            style={[styles.metricValue, { color: '#D97706' }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            -{summaryMetrics.returned}
-          </Text>
-          <Text
-            style={[styles.metricCaption, { color: m3Colors.onSurfaceVariant }]}
-            numberOfLines={1}
-          >
-            {t('delivery.emptyJars')}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: m3Colors.surfaceContainerLowest,
-              borderColor: m3Colors.outlineVariant,
-            },
-          ]}
-        >
-          <View style={styles.metricCardTop}>
-            <SymbolView
-              name={{
-                ios: 'indianrupeesign.circle.fill',
-                android: 'payments',
-                web: 'payments',
-              }}
-              size={14}
-              tintColor={m3Colors.tertiary}
-            />
-            <Text
-              style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}
-              numberOfLines={1}
-            >
-              {t('history.cashCollected')}
-            </Text>
-          </View>
-          <Text
-            style={[styles.metricValue, { color: m3Colors.tertiary }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            ₹{summaryMetrics.collected}
-          </Text>
-          <Text
-            style={[styles.metricCaption, { color: m3Colors.onSurfaceVariant }]}
-            numberOfLines={1}
-          >
-            {t('home.payment')}
-          </Text>
-        </View>
+          {filterChips.map((chip) => {
+            const isActive = filter === chip.key;
+            return (
+              <TouchableOpacity
+                key={chip.key}
+                activeOpacity={0.75}
+                onPress={() => handleSelectFilter(chip.key)}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: isActive
+                      ? m3Colors.primary
+                      : m3Colors.surfaceContainer,
+                    borderColor: isActive
+                      ? m3Colors.primary
+                      : m3Colors.outlineVariant,
+                  },
+                ]}
+              >
+                {chip.key === 'custom' && (
+                  <SymbolView
+                    name={{
+                      ios: 'calendar',
+                      android: 'calendar_today',
+                      web: 'calendar_today',
+                    }}
+                    size={13}
+                    tintColor={
+                      isActive
+                        ? m3Colors.onPrimary
+                        : m3Colors.onSurfaceVariant
+                    }
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    {
+                      color: isActive
+                        ? m3Colors.onPrimary
+                        : m3Colors.onSurfaceVariant,
+                    },
+                  ]}
+                >
+                  {chip.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {loading && !refreshing ? (
@@ -383,11 +471,20 @@ export function HistoryScreen() {
         </View>
       ) : (
         <FlatList
-          data={deliveries}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => (
-            <DeliveryHistoryCard item={item} onDelete={handleDeleteDelivery} />
-          )}
+          data={groupedListItems}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) =>
+            item.type === 'header' ? (
+              <MonthSectionHeader
+                monthLabel={item.monthLabel}
+                deliveredJars={item.deliveredJars}
+                collectedAmount={item.collectedAmount}
+                dueAmount={item.dueAmount}
+              />
+            ) : (
+              <DeliveryHistoryCard item={item.delivery} />
+            )
+          }
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
           onEndReached={handleLoadMore}
@@ -421,7 +518,7 @@ export function HistoryScreen() {
                     { color: m3Colors.onSurfaceVariant },
                   ]}
                 >
-                  {totalCount} • {t('history.allDeliveries')}
+                  {totalCount} • {activeFilterSubtitle}
                 </Text>
               </View>
             ) : undefined
@@ -460,8 +557,25 @@ export function HistoryScreen() {
         />
       )}
 
-      {/* Native Alert Dialog */}
-      <AlertDialog {...alertProps} />
+      {/* Date & Range Picker BottomSheet */}
+      <DateRangePickerSheet
+        visible={pickerVisible}
+        initialStartDate={customStartDate}
+        initialEndDate={customEndDate}
+        onDismiss={() => setPickerVisible(false)}
+        onApply={handleApplyCustomRange}
+      />
+
+      {/* Customer Filter BottomSheet */}
+      <CustomerFilterSheet
+        visible={customerSheetVisible}
+        customers={customers}
+        selectedCustomerId={selectedCustomerId}
+        onDismiss={() => setCustomerSheetVisible(false)}
+        onSelectCustomer={(customer) =>
+          setSelectedCustomerId(customer ? customer.id : null)
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -476,11 +590,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 8,
+    paddingBottom: 6,
   },
   headerTitleContainer: {
     flex: 1,
-    marginRight: 8,
   },
   headerTitle: {
     fontSize: 24,
@@ -492,74 +605,31 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontWeight: '500',
   },
-  filterSegment: {
+  filterScrollView: {
+    marginBottom: 10,
+  },
+  filterBar: {
     flexDirection: 'row',
-    borderRadius: 8,
-    padding: 2,
-  },
-  segmentBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  segmentBtnActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  segmentTextActive: {
-    fontWeight: '700',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 12,
+    gap: 8,
   },
-  metricCard: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  metricCardTop: {
+  filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
   },
-  metricLabel: {
-    flex: 1,
-    fontSize: 11,
+  filterChipText: {
+    fontSize: 13,
     fontWeight: '600',
-  },
-  metricValue: {
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  metricCaption: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 2,
   },
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 32,
-    gap: 10,
+    gap: 8,
   },
   loadingContainer: {
     flex: 1,

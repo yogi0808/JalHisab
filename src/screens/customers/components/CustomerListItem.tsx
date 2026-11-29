@@ -113,24 +113,6 @@ export function CustomerListItem({ customer, onPress }: CustomerListItemProps) {
           <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>₹{customer.jar_price}</Text>
         </View>
 
-        {/* Jar 2 / Deposit Price */}
-        {customer.jar_price_2 > 0 ? (
-          <View
-            style={[
-              styles.metricPill,
-              {
-                backgroundColor: m3Colors.surfaceContainerLow,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <Text style={[styles.metricLabel, { color: m3Colors.onSurfaceVariant }]}>
-              {t('delivery.deposit')}
-            </Text>
-            <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>₹{customer.jar_price_2}</Text>
-          </View>
-        ) : null}
-
         {/* Bottles Held */}
         <View
           style={[

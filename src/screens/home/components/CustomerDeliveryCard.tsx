@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -11,6 +12,11 @@ import { Customer } from '@/db/schema';
 import { LoadingIndicator } from '@/components/ui';
 import { useTranslation } from '@/i18n';
 import { useM3Colors } from '@/theme';
+import {
+  DEFAULT_MAX_INT_LENGTH,
+  parseIntegerInput,
+  sanitizeIntegerInput,
+} from '@/utils/numberInput';
 
 export interface CustomerDeliveryCardProps {
   item: Customer;
@@ -22,10 +28,14 @@ export interface CustomerDeliveryCardProps {
     type: 'full' | 'empty',
     delta: 1 | -1
   ) => void;
+  onSetStaged: (
+    customerId: number,
+    type: 'full' | 'empty',
+    value: number
+  ) => number;
   onTogglePaymentMode: (customerId: number, isCash: boolean) => void;
   onDiscardStaged: (customerId: number) => void;
   onSaveDelivery: (customerId: number) => void;
-  onUndoDelivery: (customerId: number) => void;
 }
 
 export function CustomerDeliveryCard({
@@ -34,13 +44,15 @@ export function CustomerDeliveryCard({
   staged,
   isSaving = false,
   onStepStaged,
+  onSetStaged,
   onTogglePaymentMode,
   onDiscardStaged,
   onSaveDelivery,
-  onUndoDelivery,
 }: CustomerDeliveryCardProps) {
   const m3Colors = useM3Colors();
   const { t } = useTranslation();
+  const [draftFull, setDraftFull] = useState<string | null>(null);
+  const [draftEmpty, setDraftEmpty] = useState<string | null>(null);
 
   const hasDeliveredToday =
     savedToday.deliveredToday > 0 || savedToday.returnedToday > 0;
@@ -101,7 +113,7 @@ export function CustomerDeliveryCard({
 
           <View style={styles.statusBadgeGroup}>
             {hasDeliveredToday && (
-              <TouchableOpacity
+              <View
                 style={[
                   styles.todayServedBadge,
                   {
@@ -109,11 +121,6 @@ export function CustomerDeliveryCard({
                     borderColor: m3Colors.outlineVariant,
                   },
                 ]}
-                activeOpacity={0.7}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  onUndoDelivery(item.id);
-                }}
               >
                 <SymbolView
                   name={{
@@ -135,16 +142,7 @@ export function CustomerDeliveryCard({
                     returned: savedToday.returnedToday,
                   })}
                 </Text>
-                <SymbolView
-                  name={{
-                    ios: 'arrow.uturn.backward',
-                    android: 'undo',
-                    web: 'undo',
-                  }}
-                  size={10}
-                  tintColor={m3Colors.onPrimaryContainer}
-                />
-              </TouchableOpacity>
+              </View>
             )}
 
             <View
@@ -216,31 +214,6 @@ export function CustomerDeliveryCard({
             ₹{item.jar_price}
           </Text>
         </View>
-
-        {/* Jar 2 / Deposit Price */}
-        {item.jar_price_2 > 0 ? (
-          <View
-            style={[
-              styles.metricPill,
-              {
-                backgroundColor: m3Colors.surfaceContainerLow,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.metricLabel,
-                { color: m3Colors.onSurfaceVariant },
-              ]}
-            >
-              {t('delivery.deposit')}
-            </Text>
-            <Text style={[styles.metricValue, { color: m3Colors.onSurface }]}>
-              ₹{item.jar_price_2}
-            </Text>
-          </View>
-        ) : null}
 
         {/* Bottles Held */}
         <View
@@ -384,22 +357,38 @@ export function CustomerDeliveryCard({
               />
             </TouchableOpacity>
 
-            <View style={styles.countDisplay}>
-              <Text
-                style={[
-                  styles.countText,
-                  {
-                    color:
-                      displayedFull > 0
-                        ? m3Colors.primary
-                        : m3Colors.onSurfaceVariant,
-                    fontWeight: displayedFull > 0 ? '800' : '700',
-                  },
-                ]}
-              >
-                {displayedFull}
-              </Text>
-            </View>
+            <TextInput
+              style={[
+                styles.countInput,
+                {
+                  color:
+                    displayedFull > 0
+                      ? m3Colors.primary
+                      : m3Colors.onSurfaceVariant,
+                  fontWeight: displayedFull > 0 ? '800' : '700',
+                },
+              ]}
+              value={draftFull !== null ? draftFull : String(displayedFull)}
+              onFocus={() => setDraftFull(String(displayedFull))}
+              onChangeText={(text) => {
+                const sanitized = sanitizeIntegerInput(
+                  text,
+                  DEFAULT_MAX_INT_LENGTH
+                );
+                if (sanitized === '') {
+                  setDraftFull('');
+                  return;
+                }
+                const parsed = parseIntegerInput(sanitized, 0);
+                const accepted = onSetStaged(item.id, 'full', parsed);
+                setDraftFull(String(accepted));
+              }}
+              onBlur={() => setDraftFull(null)}
+              keyboardType="number-pad"
+              selectTextOnFocus
+              textAlign="center"
+              maxLength={DEFAULT_MAX_INT_LENGTH}
+            />
 
             <TouchableOpacity
               style={[
@@ -475,22 +464,38 @@ export function CustomerDeliveryCard({
               />
             </TouchableOpacity>
 
-            <View style={styles.countDisplay}>
-              <Text
-                style={[
-                  styles.countText,
-                  {
-                    color:
-                      displayedEmpty > 0
-                        ? '#D97706'
-                        : m3Colors.onSurfaceVariant,
-                    fontWeight: displayedEmpty > 0 ? '800' : '700',
-                  },
-                ]}
-              >
-                {displayedEmpty}
-              </Text>
-            </View>
+            <TextInput
+              style={[
+                styles.countInput,
+                {
+                  color:
+                    displayedEmpty > 0
+                      ? '#D97706'
+                      : m3Colors.onSurfaceVariant,
+                  fontWeight: displayedEmpty > 0 ? '800' : '700',
+                },
+              ]}
+              value={draftEmpty !== null ? draftEmpty : String(displayedEmpty)}
+              onFocus={() => setDraftEmpty(String(displayedEmpty))}
+              onChangeText={(text) => {
+                const sanitized = sanitizeIntegerInput(
+                  text,
+                  DEFAULT_MAX_INT_LENGTH
+                );
+                if (sanitized === '') {
+                  setDraftEmpty('');
+                  return;
+                }
+                const parsed = parseIntegerInput(sanitized, 0);
+                const accepted = onSetStaged(item.id, 'empty', parsed);
+                setDraftEmpty(String(accepted));
+              }}
+              onBlur={() => setDraftEmpty(null)}
+              keyboardType="number-pad"
+              selectTextOnFocus
+              textAlign="center"
+              maxLength={DEFAULT_MAX_INT_LENGTH}
+            />
 
             <TouchableOpacity
               style={[styles.stepperButton, { backgroundColor: '#D97706' }]}
@@ -638,7 +643,7 @@ export function CustomerDeliveryCard({
                     },
                   ]}
                 >
-                  {t('delivery.cash')}: ₹{totalAmount}
+                  {t('delivery.cash')}
                 </Text>
               </TouchableOpacity>
 
@@ -667,7 +672,7 @@ export function CustomerDeliveryCard({
                     },
                   ]}
                 >
-                  {t('delivery.credit')} (₹0)
+                  {t('delivery.credit')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -724,7 +729,7 @@ export function CustomerDeliveryCard({
                     ]}
                   >
                     {deltaFull > 0 && totalAmount > 0
-                      ? `${t('common.save')} • ₹${isCash ? totalAmount : 0}`
+                      ? `${t('common.save')} • ₹${totalAmount}`
                       : t('common.save')}
                   </Text>
                 </>
@@ -898,13 +903,12 @@ const styles = StyleSheet.create({
   stepperButtonDisabled: {
     opacity: 0.4,
   },
-  countDisplay: {
+  countInput: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countText: {
+    height: 36,
     fontSize: 16,
+    paddingVertical: 0,
+    paddingHorizontal: 2,
   },
   expandedSaveTray: {
     borderTopWidth: 1,

@@ -1,15 +1,13 @@
 import {
   DashboardStats,
   DailyStock,
-  Delivery,
 } from '../db/schema';
 import { getDatabase } from '../db';
 import { getCustomerById } from './customers';
-import {
-  createDelivery,
-  updateDelivery,
-  deleteDelivery,
-} from './deliveries';
+import { createDelivery } from './deliveries';
+
+const TODAY_DELIVERY_WHERE =
+  "(CASE WHEN date LIKE '%Z' THEN date(date, 'localtime') ELSE date(date) END) = date('now', 'localtime')";
 
 /**
  * ==========================================
@@ -25,10 +23,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     totalBottleBalance: number;
   }>(`
     SELECT 
-      COUNT(*) AS totalCustomers,
+      COUNT(CASE WHEN status = 'active' THEN 1 END) AS totalCustomers,
       COALESCE(SUM(bottle_balance), 0) AS totalBottleBalance
-    FROM customers
-    WHERE status = 'active';
+    FROM customers;
   `);
 
   // Query deliveries completed today (local date)
@@ -42,8 +39,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       COALESCE(SUM(returned_jars), 0) AS returnedJarsToday,
       COALESCE(SUM(payment_received), 0) AS collectedRevenueToday
     FROM deliveries
-    WHERE date(date) = date('now', 'localtime')
-       OR date(date, 'localtime') = date('now', 'localtime');
+    WHERE ${TODAY_DELIVERY_WHERE};
   `);
 
   const todayStock = await db.getFirstAsync<DailyStock>(
@@ -104,8 +100,7 @@ export async function getTodayCustomerDeliveries(): Promise<
       COALESCE(SUM(delivered_jars), 0) AS deliveredToday,
       COALESCE(SUM(returned_jars), 0) AS returnedToday
     FROM deliveries
-    WHERE date(date) = date('now', 'localtime')
-       OR date(date, 'localtime') = date('now', 'localtime')
+    WHERE ${TODAY_DELIVERY_WHERE}
     GROUP BY customer_id;
   `);
 
@@ -124,81 +119,39 @@ export async function quickLogJarChange(
   type: 'full' | 'empty',
   delta: 1 | -1
 ): Promise<{ success: boolean; newBottleBalance?: number }> {
-  const db = await getDatabase();
   const customer = await getCustomerById(customerId);
   if (!customer) {
     throw new Error(`Customer with id ${customerId} not found`);
   }
 
-  if (delta === 1) {
-    if (type === 'full') {
-      await createDelivery({
-        customer_id: customerId,
-        delivered_jars: 1,
-        returned_jars: 0,
-        amount: customer.jar_price,
-        payment_received: 0,
-        payment_method: 'cash',
-        notes: 'Quick add full jar',
-      });
-    } else {
-      await createDelivery({
-        customer_id: customerId,
-        delivered_jars: 0,
-        returned_jars: 1,
-        amount: 0,
-        payment_received: 0,
-        payment_method: 'cash',
-        notes: 'Quick collect empty jar',
-      });
-    }
-  } else if (delta === -1) {
-    // Reverse the latest delivery of this type today
-    const query =
-      type === 'full'
-        ? `SELECT * FROM deliveries 
-           WHERE customer_id = ? 
-             AND delivered_jars > 0 
-             AND (date(date) = date('now', 'localtime') OR date(date, 'localtime') = date('now', 'localtime')) 
-           ORDER BY date DESC, id DESC LIMIT 1;`
-        : `SELECT * FROM deliveries 
-           WHERE customer_id = ? 
-             AND returned_jars > 0 
-             AND (date(date) = date('now', 'localtime') OR date(date, 'localtime') = date('now', 'localtime')) 
-           ORDER BY date DESC, id DESC LIMIT 1;`;
+  // History is append-only / immutable once logged; never mutate or delete past records.
+  if (delta !== 1) {
+    return {
+      success: false,
+      newBottleBalance: customer.bottle_balance,
+    };
+  }
 
-    const latest = await db.getFirstAsync<Delivery>(query, customerId);
-    if (!latest) {
-      return { success: false };
-    }
-
-    if (type === 'full') {
-      if (latest.delivered_jars === 1 && latest.returned_jars === 0) {
-        await deleteDelivery(latest.id);
-      } else if (latest.delivered_jars > 1) {
-        await updateDelivery(latest.id, {
-          delivered_jars: latest.delivered_jars - 1,
-          amount: Math.max(0, latest.amount - customer.jar_price),
-        });
-      } else if (latest.delivered_jars === 1 && latest.returned_jars > 0) {
-        await updateDelivery(latest.id, {
-          delivered_jars: 0,
-          amount: Math.max(0, latest.amount - customer.jar_price),
-        });
-      }
-    } else {
-      if (latest.returned_jars === 1 && latest.delivered_jars === 0) {
-        await deleteDelivery(latest.id);
-      } else if (latest.returned_jars > 1) {
-        await updateDelivery(latest.id, {
-          returned_jars: latest.returned_jars - 1,
-        });
-      } else if (latest.returned_jars === 1 && latest.delivered_jars > 0) {
-        await updateDelivery(latest.id, {
-          returned_jars: 0,
-        });
-      }
-    }
+  if (type === 'full') {
+    await createDelivery({
+      customer_id: customerId,
+      delivered_jars: 1,
+      returned_jars: 0,
+      amount: customer.jar_price,
+      payment_received: 0,
+      payment_method: 'cash',
+      notes: 'Quick add full jar',
+    });
+  } else {
+    await createDelivery({
+      customer_id: customerId,
+      delivered_jars: 0,
+      returned_jars: 1,
+      amount: 0,
+      payment_received: 0,
+      payment_method: 'cash',
+      notes: 'Quick collect empty jar',
+    });
   }
 
   const updatedCustomer = await getCustomerById(customerId);

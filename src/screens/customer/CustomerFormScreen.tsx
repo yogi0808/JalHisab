@@ -1,4 +1,4 @@
-import { AlertDialog, LoadingIndicator } from "@/components/ui";
+import { AlertDialog, Button, LoadingIndicator } from "@/components/ui";
 import { useAlertDialog } from "@/hooks/useAlertDialog";
 import {
   createCustomer,
@@ -7,6 +7,11 @@ import {
 } from "@/services";
 import { useM3Colors } from "@/theme";
 import { useTranslation } from "@/i18n";
+import {
+  DEFAULT_MAX_INT_LENGTH,
+  parseIntegerInput,
+  sanitizeIntegerInput,
+} from "@/utils/numberInput";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import React, { useEffect, useState } from "react";
@@ -52,16 +57,16 @@ export function CustomerFormScreen({
         : NaN;
 
   const [loading, setLoading] = useState(mode === "edit");
+  const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [name, setName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [address, setAddress] = useState("");
-  const [jarPrice, setJarPrice] = useState("30");
-  const [jarPrice2, setJarPrice2] = useState(mode === "create" ? "150" : "0");
-  const [bottleBalance, setBottleBalance] = useState("0");
-  const [outstandingBalance, setOutstandingBalance] = useState("0");
-  const [depositAmount, setDepositAmount] = useState("0");
+  const [jarPrice, setJarPrice] = useState("");
+  const [bottleBalance, setBottleBalance] = useState("");
+  const [outstandingBalance, setOutstandingBalance] = useState("");
+  const [depositAmount, setDepositAmount] = useState("");
 
   const { showAlert, alertProps } = useAlertDialog();
 
@@ -72,6 +77,7 @@ export function CustomerFormScreen({
     }
 
     if (!rawId || isNaN(customerId) || customerId <= 0) {
+      setNotFound(true);
       setLoading(false);
       return;
     }
@@ -88,14 +94,21 @@ export function CustomerFormScreen({
             .slice(-10);
           setPhoneNumber(rawDigits);
           setAddress(cust.address || "");
-          setJarPrice(cust.jar_price.toString());
-          setJarPrice2((cust.jar_price_2 || 0).toString());
-          setBottleBalance(cust.bottle_balance.toString());
-          setOutstandingBalance(cust.outstanding_balance.toString());
-          setDepositAmount(cust.deposit_amount.toString());
+          setJarPrice(sanitizeIntegerInput(String(Math.round(cust.jar_price))));
+          setOutstandingBalance(
+            sanitizeIntegerInput(String(Math.round(cust.outstanding_balance))),
+          );
+          setDepositAmount(
+            sanitizeIntegerInput(String(Math.round(cust.deposit_amount))),
+          );
+        } else if (isMounted) {
+          setNotFound(true);
         }
       } catch (err) {
         console.error("Failed to load customer for edit:", err);
+        if (isMounted) {
+          setNotFound(true);
+        }
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -139,11 +152,25 @@ export function CustomerFormScreen({
     const formattedPhone = phoneNumber.trim()
       ? `+91 ${phoneNumber.trim()}`
       : "";
-    const parsedJarPrice = parseFloat(jarPrice) || 0;
-    const parsedJarPrice2 = parseFloat(jarPrice2) || 0;
-    const parsedBottleBalance = parseInt(bottleBalance, 10) || 0;
-    const parsedOutstanding = parseFloat(outstandingBalance) || 0;
-    const parsedDeposit = parseFloat(depositAmount) || 0;
+    const parsedJarPrice = parseIntegerInput(jarPrice, 0);
+    if (!jarPrice.trim() || parsedJarPrice <= 0) {
+      showAlert({
+        title: t('common.error'),
+        message:
+          language === 'hi'
+            ? 'कृपया प्रति जार मान्य मूल्य दर्ज करें (0 से अधिक)।'
+            : language === 'gu'
+            ? 'કૃપા કરીને પ્રતિ જાર માન્ય ભાવ દાખલ કરો (0 થી વધુ).'
+            : 'Please enter a valid refill price per jar (greater than 0).',
+        confirmText: t('common.ok'),
+        dismissText: t('common.close'),
+      });
+      return;
+    }
+
+    const parsedBottleBalance = parseIntegerInput(bottleBalance, 0);
+    const parsedOutstanding = parseIntegerInput(outstandingBalance, 0);
+    const parsedDeposit = parseIntegerInput(depositAmount, 0);
 
     setSaving(true);
     try {
@@ -153,7 +180,6 @@ export function CustomerFormScreen({
           phone: formattedPhone,
           address: address.trim(),
           jar_price: parsedJarPrice,
-          jar_price_2: parsedJarPrice2,
           bottle_balance: parsedBottleBalance,
           outstanding_balance: parsedOutstanding,
           deposit_amount: parsedDeposit,
@@ -174,8 +200,6 @@ export function CustomerFormScreen({
           phone: formattedPhone,
           address: address.trim(),
           jar_price: parsedJarPrice,
-          jar_price_2: parsedJarPrice2,
-          bottle_balance: parsedBottleBalance,
           outstanding_balance: parsedOutstanding,
           deposit_amount: parsedDeposit,
         });
@@ -232,6 +256,26 @@ export function CustomerFormScreen({
           >
             {t('common.loading')}
           </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <SafeAreaView
+        edges={["top", "left", "right"]}
+        style={[styles.safeArea, { backgroundColor: m3Colors.background }]}
+      >
+        <View style={styles.centerContainer}>
+          <Text style={[styles.headerTitle, { color: m3Colors.onSurface }]}>
+            {t('customer.noCustomers')}
+          </Text>
+          <Button
+            label={t('common.back')}
+            onPress={() => router.back()}
+            style={{ marginTop: 12 }}
+          />
         </View>
       </SafeAreaView>
     );
@@ -488,234 +532,17 @@ export function CustomerFormScreen({
               ]}
             >
               {language === 'hi'
-                ? 'इस ग्राहक के लिए रिफिल और कंटेनर अमानत दर निर्धारित करें।'
+                ? 'इस ग्राहक के लिए रिफिल दर निर्धारित करें।'
                 : language === 'gu'
-                ? 'આ ગ્રાહક માટે રિફિલ અને કન્ટેનર ડિપોઝિટ દર સેટ કરો.'
-                : 'Configure custom refill and container deposit rates for this customer.'}
+                ? 'આ ગ્રાહક માટે રિફિલ દર સેટ કરો.'
+                : 'Configure custom refill rate for this customer.'}
             </Text>
 
-            <View style={styles.twoColumnGrid}>
-              {/* Price Field 1: Refill Price */}
-              <View style={styles.columnItem}>
-                <Text
-                  style={[styles.inputLabel, { color: m3Colors.onSurface }]}
-                >
-                  {t('delivery.refill')}
-                </Text>
-                <View
-                  style={[
-                    styles.priceInputWrapper,
-                    {
-                      backgroundColor: m3Colors.surfaceContainerLowest,
-                      borderColor: m3Colors.outlineVariant,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.rupeeBadge,
-                      {
-                        backgroundColor: m3Colors.surfaceContainerLow,
-                        borderRightColor: m3Colors.outlineVariant,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.rupeeSymbol,
-                        { color: m3Colors.primary },
-                      ]}
-                    >
-                      ₹
-                    </Text>
-                  </View>
-                  <TextInput
-                    style={[
-                      styles.priceInput,
-                      { color: m3Colors.onSurface },
-                    ]}
-                    placeholder="30"
-                    placeholderTextColor={m3Colors.onSurfaceVariant}
-                    value={jarPrice}
-                    onChangeText={setJarPrice}
-                    keyboardType="numeric"
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.helperText,
-                    { color: m3Colors.onSurfaceVariant },
-                  ]}
-                >
-                  {t('customer.refillPriceDesc')}
-                </Text>
-              </View>
-
-              {/* Price Field 2: Deposit / New Jar Price */}
-              <View style={styles.columnItem}>
-                <Text
-                  style={[styles.inputLabel, { color: m3Colors.onSurface }]}
-                >
-                  {t('delivery.deposit')}
-                </Text>
-                <View
-                  style={[
-                    styles.priceInputWrapper,
-                    {
-                      backgroundColor: m3Colors.surfaceContainerLowest,
-                      borderColor: m3Colors.outlineVariant,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.rupeeBadge,
-                      {
-                        backgroundColor: m3Colors.surfaceContainerLow,
-                        borderRightColor: m3Colors.outlineVariant,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.rupeeSymbol,
-                        { color: m3Colors.primary },
-                      ]}
-                    >
-                      ₹
-                    </Text>
-                  </View>
-                  <TextInput
-                    style={[
-                      styles.priceInput,
-                      { color: m3Colors.onSurface },
-                    ]}
-                    placeholder="150"
-                    placeholderTextColor={m3Colors.onSurfaceVariant}
-                    value={jarPrice2}
-                    onChangeText={setJarPrice2}
-                    keyboardType="numeric"
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.helperText,
-                    { color: m3Colors.onSurfaceVariant },
-                  ]}
-                >
-                  {t('customer.depositPriceDesc')}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Section: Opening Balances */}
-          <View
-            style={[
-              styles.sectionCard,
-              {
-                backgroundColor: m3Colors.surfaceContainerLowest,
-                borderColor: m3Colors.outlineVariant,
-              },
-            ]}
-          >
-            <Text
-              style={[styles.sectionHeader, { color: m3Colors.onSurface }]}
-            >
-              {language === 'hi' ? 'शुरुआती बैलेंस' : language === 'gu' ? 'શરૂઆતનું બેલેન્સ' : 'Opening Balances'}
-            </Text>
-            <Text
-              style={[
-                styles.sectionDescription,
-                { color: m3Colors.onSurfaceVariant },
-              ]}
-            >
-              {language === 'hi'
-                ? 'मौजूदा ग्राहक के लिए शुरुआती जार संख्या और बकाया राशि दर्ज करें।'
-                : language === 'gu'
-                ? 'હાલના ગ્રાહક માટે શરૂઆતની જાર સંખ્યા અને બાકી રકમ સેટ કરો.'
-                : 'Set starting inventory count and outstanding balance if migrating an existing customer.'}
-            </Text>
-
-            <View style={styles.twoColumnGrid}>
-              <View style={styles.columnItem}>
-                <Text
-                  style={[styles.inputLabel, { color: m3Colors.onSurface }]}
-                >
-                  {t('customer.initialBottles')}
-                </Text>
-                <View style={styles.iconInputWrapper}>
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      {
-                        backgroundColor: m3Colors.surfaceContainerLowest,
-                        borderColor: m3Colors.outlineVariant,
-                        color: m3Colors.onSurface,
-                      },
-                    ]}
-                    placeholder="0"
-                    placeholderTextColor={m3Colors.onSurfaceVariant}
-                    value={bottleBalance}
-                    onChangeText={setBottleBalance}
-                    keyboardType="numeric"
-                  />
-                </View>
-              </View>
-
-              <View style={styles.columnItem}>
-                <Text
-                  style={[styles.inputLabel, { color: m3Colors.onSurface }]}
-                >
-                  {t('customer.initialDue')}
-                </Text>
-                <View
-                  style={[
-                    styles.priceInputWrapper,
-                    {
-                      backgroundColor: m3Colors.surfaceContainerLowest,
-                      borderColor: m3Colors.outlineVariant,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.rupeeBadge,
-                      {
-                        backgroundColor: m3Colors.surfaceContainerLow,
-                        borderRightColor: m3Colors.outlineVariant,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.rupeeSymbol,
-                        { color: m3Colors.primary },
-                      ]}
-                    >
-                      ₹
-                    </Text>
-                  </View>
-                  <TextInput
-                    style={[
-                      styles.priceInput,
-                      { color: m3Colors.onSurface },
-                    ]}
-                    placeholder="0"
-                    placeholderTextColor={m3Colors.onSurfaceVariant}
-                    value={outstandingBalance}
-                    onChangeText={setOutstandingBalance}
-                    keyboardType="numeric"
-                  />
-                </View>
-              </View>
-            </View>
-
-            <View style={[styles.inputGroup, { marginTop: 12 }]}>
+            <View style={styles.inputGroup}>
               <Text
                 style={[styles.inputLabel, { color: m3Colors.onSurface }]}
               >
-                {t('customer.depositAmount')}
+                {t('delivery.refill')}
               </Text>
               <View
                 style={[
@@ -749,14 +576,297 @@ export function CustomerFormScreen({
                     styles.priceInput,
                     { color: m3Colors.onSurface },
                   ]}
-                  placeholder="0"
+                  placeholder="30"
                   placeholderTextColor={m3Colors.onSurfaceVariant}
-                  value={depositAmount}
-                  onChangeText={setDepositAmount}
-                  keyboardType="numeric"
+                  value={jarPrice}
+                  onChangeText={(text) => setJarPrice(sanitizeIntegerInput(text))}
+                  keyboardType="number-pad"
+                  maxLength={DEFAULT_MAX_INT_LENGTH}
                 />
               </View>
+              <Text
+                style={[
+                  styles.helperText,
+                  { color: m3Colors.onSurfaceVariant },
+                ]}
+              >
+                {t('customer.refillPriceDesc')}
+              </Text>
             </View>
+          </View>
+
+          {/* Section: Opening Balances / Balances */}
+          <View
+            style={[
+              styles.sectionCard,
+              {
+                backgroundColor: m3Colors.surfaceContainerLowest,
+                borderColor: m3Colors.outlineVariant,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.sectionHeader, { color: m3Colors.onSurface }]}
+            >
+              {isCreate
+                ? (language === 'hi' ? 'शुरुआती बैलेंस' : language === 'gu' ? 'શરૂઆતનું બેલેન્સ' : 'Opening Balances')
+                : (language === 'hi' ? 'बैलेंस' : language === 'gu' ? 'બેલેન્સ' : 'Balances')}
+            </Text>
+            <Text
+              style={[
+                styles.sectionDescription,
+                { color: m3Colors.onSurfaceVariant },
+              ]}
+            >
+              {isCreate
+                ? (language === 'hi'
+                    ? 'मौजूदा ग्राहक के लिए शुरुआती जार संख्या और बकाया राशि दर्ज करें।'
+                    : language === 'gu'
+                    ? 'હાલના ગ્રાહક માટે શરૂઆતની જાર સંખ્યા અને બાકી રકમ સેટ કરો.'
+                    : 'Set starting inventory count and outstanding balance if migrating an existing customer.')
+                : (language === 'hi'
+                    ? 'बकाया राशि और सुरक्षा जमा राशि अपडेट करें।'
+                    : language === 'gu'
+                    ? 'બાકી રકમ અને સિક્યોરિટી ડિપોઝિટ અપડેટ કરો.'
+                    : 'Update outstanding due and security deposit.')}
+            </Text>
+
+            {isCreate ? (
+              <>
+                <View style={styles.twoColumnGrid}>
+                  <View style={styles.columnItem}>
+                    <Text
+                      style={[styles.inputLabel, { color: m3Colors.onSurface }]}
+                    >
+                      {t('customer.initialBottles')}
+                    </Text>
+                    <View style={styles.iconInputWrapper}>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            flex: 1,
+                            backgroundColor: m3Colors.surfaceContainerLowest,
+                            borderColor: m3Colors.outlineVariant,
+                            color: m3Colors.onSurface,
+                          },
+                        ]}
+                        placeholder="0"
+                        placeholderTextColor={m3Colors.onSurfaceVariant}
+                        value={bottleBalance}
+                        onChangeText={(text) =>
+                          setBottleBalance(sanitizeIntegerInput(text))
+                        }
+                        keyboardType="number-pad"
+                        maxLength={DEFAULT_MAX_INT_LENGTH}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.columnItem}>
+                    <Text
+                      style={[styles.inputLabel, { color: m3Colors.onSurface }]}
+                    >
+                      {t('customer.initialDue')}
+                    </Text>
+                    <View
+                      style={[
+                        styles.priceInputWrapper,
+                        {
+                          backgroundColor: m3Colors.surfaceContainerLowest,
+                          borderColor: m3Colors.outlineVariant,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.rupeeBadge,
+                          {
+                            backgroundColor: m3Colors.surfaceContainerLow,
+                            borderRightColor: m3Colors.outlineVariant,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.rupeeSymbol,
+                            { color: m3Colors.primary },
+                          ]}
+                        >
+                          ₹
+                        </Text>
+                      </View>
+                      <TextInput
+                        style={[
+                          styles.priceInput,
+                          { color: m3Colors.onSurface },
+                        ]}
+                        placeholder="0"
+                        placeholderTextColor={m3Colors.onSurfaceVariant}
+                        value={outstandingBalance}
+                        onChangeText={(text) =>
+                          setOutstandingBalance(sanitizeIntegerInput(text))
+                        }
+                        keyboardType="number-pad"
+                        maxLength={DEFAULT_MAX_INT_LENGTH}
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                <View style={[styles.inputGroup, { marginTop: 12 }]}>
+                  <Text
+                    style={[styles.inputLabel, { color: m3Colors.onSurface }]}
+                  >
+                    {t('customer.depositAmount')}
+                  </Text>
+                  <View
+                    style={[
+                      styles.priceInputWrapper,
+                      {
+                        backgroundColor: m3Colors.surfaceContainerLowest,
+                        borderColor: m3Colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.rupeeBadge,
+                        {
+                          backgroundColor: m3Colors.surfaceContainerLow,
+                          borderRightColor: m3Colors.outlineVariant,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.rupeeSymbol,
+                          { color: m3Colors.primary },
+                        ]}
+                      >
+                        ₹
+                      </Text>
+                    </View>
+                    <TextInput
+                      style={[
+                        styles.priceInput,
+                        { color: m3Colors.onSurface },
+                      ]}
+                      placeholder="0"
+                      placeholderTextColor={m3Colors.onSurfaceVariant}
+                      value={depositAmount}
+                      onChangeText={(text) =>
+                        setDepositAmount(sanitizeIntegerInput(text))
+                      }
+                      keyboardType="number-pad"
+                      maxLength={DEFAULT_MAX_INT_LENGTH}
+                    />
+                  </View>
+                </View>
+              </>
+            ) : (
+              <View style={styles.twoColumnGrid}>
+                <View style={styles.columnItem}>
+                  <Text
+                    style={[styles.inputLabel, { color: m3Colors.onSurface }]}
+                  >
+                    {t('customer.outstandingDue')}
+                  </Text>
+                  <View
+                    style={[
+                      styles.priceInputWrapper,
+                      {
+                        backgroundColor: m3Colors.surfaceContainerLowest,
+                        borderColor: m3Colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.rupeeBadge,
+                        {
+                          backgroundColor: m3Colors.surfaceContainerLow,
+                          borderRightColor: m3Colors.outlineVariant,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.rupeeSymbol,
+                          { color: m3Colors.primary },
+                        ]}
+                      >
+                        ₹
+                      </Text>
+                    </View>
+                    <TextInput
+                      style={[
+                        styles.priceInput,
+                        { color: m3Colors.onSurface },
+                      ]}
+                      placeholder="0"
+                      placeholderTextColor={m3Colors.onSurfaceVariant}
+                      value={outstandingBalance}
+                      onChangeText={(text) =>
+                        setOutstandingBalance(sanitizeIntegerInput(text))
+                      }
+                      keyboardType="number-pad"
+                      maxLength={DEFAULT_MAX_INT_LENGTH}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.columnItem}>
+                  <Text
+                    style={[styles.inputLabel, { color: m3Colors.onSurface }]}
+                  >
+                    {t('customer.depositAmount')}
+                  </Text>
+                  <View
+                    style={[
+                      styles.priceInputWrapper,
+                      {
+                        backgroundColor: m3Colors.surfaceContainerLowest,
+                        borderColor: m3Colors.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.rupeeBadge,
+                        {
+                          backgroundColor: m3Colors.surfaceContainerLow,
+                          borderRightColor: m3Colors.outlineVariant,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.rupeeSymbol,
+                          { color: m3Colors.primary },
+                        ]}
+                      >
+                        ₹
+                      </Text>
+                    </View>
+                    <TextInput
+                      style={[
+                        styles.priceInput,
+                        { color: m3Colors.onSurface },
+                      ]}
+                      placeholder="0"
+                      placeholderTextColor={m3Colors.onSurfaceVariant}
+                      value={depositAmount}
+                      onChangeText={(text) =>
+                        setDepositAmount(sanitizeIntegerInput(text))
+                      }
+                      keyboardType="number-pad"
+                      maxLength={DEFAULT_MAX_INT_LENGTH}
+                    />
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
 
           {/* Action Save Button */}

@@ -18,60 +18,16 @@ export interface GetDeliveriesOptions {
   limit?: number;
   offset?: number;
   isToday?: boolean;
+  startDate?: string;
+  endDate?: string;
 }
+
+const LOCAL_DATE_EXPR =
+  "(CASE WHEN date LIKE '%Z' THEN date(date, 'localtime') ELSE date(date) END)";
 
 export async function getDeliveries(
   options?: GetDeliveriesOptions
 ): Promise<DeliveryWithCustomer[]> {
-  const db = await getDatabase();
-  const conditions: string[] = [];
-  const params: (string | number)[] = [];
-
-  if (options?.customerId) {
-    conditions.push('d.customer_id = ?');
-    params.push(options.customerId);
-  }
-
-  if (options?.isToday) {
-    conditions.push(
-      "(date(d.date) = date('now', 'localtime') OR date(d.date, 'localtime') = date('now', 'localtime'))"
-    );
-  }
-
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const limitClause = options?.limit !== undefined ? `LIMIT ${options.limit}` : '';
-  const offsetClause =
-    options?.offset !== undefined && options.offset > 0 ? `OFFSET ${options.offset}` : '';
-
-  const query = `
-    SELECT 
-      d.id,
-      d.customer_id,
-      d.delivered_jars,
-      d.returned_jars,
-      d.amount,
-      d.payment_received,
-      d.payment_method,
-      d.notes,
-      d.date,
-      d.created_at,
-      c.name AS customer_name,
-      c.phone AS customer_phone,
-      c.address AS customer_address
-    FROM deliveries d
-    JOIN customers c ON d.customer_id = c.id
-    ${whereClause}
-    ORDER BY d.date DESC, d.id DESC
-    ${limitClause} ${offsetClause};
-  `;
-
-  return await db.getAllAsync<DeliveryWithCustomer>(query, ...params);
-}
-
-export async function getDeliveryCount(options?: {
-  customerId?: number;
-  isToday?: boolean;
-}): Promise<number> {
   const db = await getDatabase();
   const conditions: string[] = [];
   const params: (string | number)[] = [];
@@ -83,8 +39,90 @@ export async function getDeliveryCount(options?: {
 
   if (options?.isToday) {
     conditions.push(
-      "(date(date) = date('now', 'localtime') OR date(date, 'localtime') = date('now', 'localtime'))"
+      `${LOCAL_DATE_EXPR} = date('now', 'localtime')`
     );
+  }
+
+  if (options?.startDate) {
+    conditions.push(`${LOCAL_DATE_EXPR} >= ?`);
+    params.push(options.startDate);
+  }
+
+  if (options?.endDate) {
+    conditions.push(`${LOCAL_DATE_EXPR} <= ?`);
+    params.push(options.endDate);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const limitClause = options?.limit !== undefined ? `LIMIT ${options.limit}` : '';
+  const offsetClause =
+    options?.offset !== undefined && options.offset > 0 ? `OFFSET ${options.offset}` : '';
+
+  const query = `
+    WITH deliveries_with_balance AS (
+      SELECT
+        d.id,
+        d.customer_id,
+        d.delivered_jars,
+        d.returned_jars,
+        d.amount,
+        d.payment_received,
+        d.payment_method,
+        d.notes,
+        d.date,
+        d.created_at,
+        c.name AS customer_name,
+        c.phone AS customer_phone,
+        c.address AS customer_address,
+        (
+          c.outstanding_balance
+          - SUM(d.amount - d.payment_received) OVER (PARTITION BY d.customer_id)
+          + SUM(d.amount - d.payment_received) OVER (
+              PARTITION BY d.customer_id
+              ORDER BY d.date ASC, d.id ASC
+              ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            )
+        ) AS balance_after
+      FROM deliveries d
+      JOIN customers c ON d.customer_id = c.id
+    )
+    SELECT *
+    FROM deliveries_with_balance
+    ${whereClause}
+    ORDER BY date DESC, id DESC
+    ${limitClause} ${offsetClause};
+  `;
+
+  return await db.getAllAsync<DeliveryWithCustomer>(query, ...params);
+}
+
+export async function getDeliveryCount(options?: {
+  customerId?: number;
+  isToday?: boolean;
+  startDate?: string;
+  endDate?: string;
+}): Promise<number> {
+  const db = await getDatabase();
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (options?.customerId) {
+    conditions.push('customer_id = ?');
+    params.push(options.customerId);
+  }
+
+  if (options?.isToday) {
+    conditions.push(`${LOCAL_DATE_EXPR} = date('now', 'localtime')`);
+  }
+
+  if (options?.startDate) {
+    conditions.push(`${LOCAL_DATE_EXPR} >= ?`);
+    params.push(options.startDate);
+  }
+
+  if (options?.endDate) {
+    conditions.push(`${LOCAL_DATE_EXPR} <= ?`);
+    params.push(options.endDate);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -100,7 +138,9 @@ export async function getDeliveryCount(options?: {
 export async function getDeliveryMetrics(options?: {
   customerId?: number;
   isToday?: boolean;
-}): Promise<{ delivered: number; returned: number; collected: number }> {
+  startDate?: string;
+  endDate?: string;
+}): Promise<{ delivered: number; returned: number; collected: number; totalDue: number }> {
   const db = await getDatabase();
   const conditions: string[] = [];
   const params: (string | number)[] = [];
@@ -111,9 +151,17 @@ export async function getDeliveryMetrics(options?: {
   }
 
   if (options?.isToday) {
-    conditions.push(
-      "(date(date) = date('now', 'localtime') OR date(date, 'localtime') = date('now', 'localtime'))"
-    );
+    conditions.push(`${LOCAL_DATE_EXPR} = date('now', 'localtime')`);
+  }
+
+  if (options?.startDate) {
+    conditions.push(`${LOCAL_DATE_EXPR} >= ?`);
+    params.push(options.startDate);
+  }
+
+  if (options?.endDate) {
+    conditions.push(`${LOCAL_DATE_EXPR} <= ?`);
+    params.push(options.endDate);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -121,7 +169,8 @@ export async function getDeliveryMetrics(options?: {
     SELECT 
       COALESCE(SUM(delivered_jars), 0) AS delivered,
       COALESCE(SUM(returned_jars), 0) AS returned,
-      COALESCE(SUM(payment_received), 0) AS collected
+      COALESCE(SUM(payment_received), 0) AS collected,
+      COALESCE(SUM(CASE WHEN amount > payment_received THEN amount - payment_received ELSE 0 END), 0) AS totalDue
     FROM deliveries
     ${whereClause};
   `;
@@ -129,8 +178,9 @@ export async function getDeliveryMetrics(options?: {
     delivered: number;
     returned: number;
     collected: number;
+    totalDue: number;
   }>(query, ...params);
-  return result ?? { delivered: 0, returned: 0, collected: 0 };
+  return result ?? { delivered: 0, returned: 0, collected: 0, totalDue: 0 };
 }
 
 export async function getDeliveryById(id: number): Promise<DeliveryWithCustomer | null> {
@@ -178,7 +228,7 @@ export async function createDelivery(
 
     const deliveredJars = input.delivered_jars ?? 0;
     const returnedJars = input.returned_jars ?? 0;
-    const amount = input.amount ?? deliveredJars * customer.jar_price;
+    const amount = input.amount ?? Math.max(0, deliveredJars) * customer.jar_price;
     const paymentReceived = input.payment_received ?? 0.0;
     const paymentMethod = input.payment_method ?? 'cash';
     const notes = input.notes ?? null;

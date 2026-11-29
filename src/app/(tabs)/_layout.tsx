@@ -71,6 +71,23 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          title: t("tabs.analytics"),
+          tabBarIcon: ({ color, size }) => (
+            <SymbolView
+              name={{
+                ios: "chart.bar.fill",
+                android: "bar_chart",
+                web: "bar_chart",
+              }}
+              size={size ?? 24}
+              tintColor={color}
+            />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

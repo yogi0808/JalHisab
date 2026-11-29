@@ -1,5 +1,5 @@
 import React from 'react';
-import { BottomSheet as ExpoBottomSheet, RNHostView } from '@expo/ui';
+import { BottomSheet as ExpoBottomSheet, RNHostView, type SnapPoint } from '@expo/ui';
 import { View, StyleSheet, StyleProp, ViewStyle, useWindowDimensions } from 'react-native';
 import { useM3Colors } from '@/theme';
 
@@ -7,7 +7,7 @@ export interface BottomSheetProps {
   visible: boolean;
   onDismiss: () => void;
   children: React.ReactNode;
-  snapPoints?: ('half' | 'full')[];
+  snapPoints?: SnapPoint[];
   style?: StyleProp<ViewStyle>;
 }
 

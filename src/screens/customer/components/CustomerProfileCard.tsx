@@ -123,13 +123,12 @@ export function CustomerProfileCard({
         />
       </View>
 
-      {/* Large Call & WhatsApp Buttons */}
+      {/* Quick Actions: Call, WhatsApp & Send Bill */}
       <QuickActions
         phone={customer.phone}
         name={customer.name}
         bottleBalance={customer.bottle_balance}
         outstandingBalance={customer.outstanding_balance}
-        customerId={customer.id}
       />
     </View>
   );

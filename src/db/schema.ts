@@ -4,7 +4,6 @@ export interface Customer {
   phone: string;
   address: string;
   jar_price: number;
-  jar_price_2: number;
   bottle_balance: number;
   deposit_amount: number;
   outstanding_balance: number;
@@ -18,7 +17,6 @@ export type CreateCustomerInput = {
   phone?: string;
   address?: string;
   jar_price?: number;
-  jar_price_2?: number;
   bottle_balance?: number;
   deposit_amount?: number;
   outstanding_balance?: number;
@@ -44,6 +42,7 @@ export interface DeliveryWithCustomer extends Delivery {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
+  balance_after?: number;
 }
 
 export type CreateDeliveryInput = {
@@ -83,7 +82,6 @@ CREATE TABLE IF NOT EXISTS customers (
   phone TEXT DEFAULT '',
   address TEXT DEFAULT '',
   jar_price REAL NOT NULL DEFAULT 30.0,
-  jar_price_2 REAL NOT NULL DEFAULT 0.0,
   bottle_balance INTEGER NOT NULL DEFAULT 0,
   deposit_amount REAL NOT NULL DEFAULT 0.0,
   outstanding_balance REAL NOT NULL DEFAULT 0.0,

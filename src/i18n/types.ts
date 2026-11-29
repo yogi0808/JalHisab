@@ -59,6 +59,7 @@ export interface TranslationSchema {
     home: string;
     customers: string;
     history: string;
+    analytics: string;
   };
   home: {
     title: string;
@@ -89,6 +90,14 @@ export interface TranslationSchema {
     noCustomersFound: string;
     noActiveCustomers: string;
     historyShortcut: string;
+    jarsWithCustomers: string;
+    insufficientStockTitle: string;
+    insufficientStockMsg: string;
+    totalInTruck: string;
+    maxReturnTitle: string;
+    maxReturnMsg: string;
+    minFullTitle: string;
+    minFullMsg: string;
   };
   stockModal: {
     title: string;
@@ -183,6 +192,20 @@ export interface TranslationSchema {
     totalDelivered: string;
     emptyReturned: string;
     cashCollected: string;
+    totalDue: string;
+    filterCustom: string;
+    selectDateRange: string;
+    last7Days: string;
+    last30Days: string;
+    applyFilter: string;
+    tapToSelectEnd: string;
+    dueLabel: string;
+    paidLabel: string;
+    jarsLabel: string;
+    correction: string;
+    balanceLabel: string;
+    allCustomers: string;
+    selectCustomer: string;
     noRecords: string;
     noRecordsDesc: string;
     deliveredCount: string;
@@ -226,6 +249,41 @@ export interface TranslationSchema {
     english: string;
     hindi: string;
     gujarati: string;
+  };
+  analytics: {
+    title: string;
+    subtitle: string;
+    salesAndRevenue: string;
+    totalBilled: string;
+    totalCollected: string;
+    totalDue: string;
+    collectionRate: string;
+    avgOrderValue: string;
+    deliveriesCount: string;
+    jarsAndStock: string;
+    totalDelivered: string;
+    totalReturned: string;
+    netJarChange: string;
+    jarsWithCustomers: string;
+    depositsHeld: string;
+    activeCustomers: string;
+    inactiveCustomers: string;
+    todayOpeningStock: string;
+    avgOpeningStock: string;
+    notSet: string;
+    revenueTrend: string;
+    jarsTrend: string;
+    paymentBreakdown: string;
+    topCustomers: string;
+    byRevenue: string;
+    byJars: string;
+    byDue: string;
+    jarsShort: string;
+    dueShort: string;
+    noDataTitle: string;
+    noDataDesc: string;
+    daily: string;
+    monthly: string;
   };
 }
 
